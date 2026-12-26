@@ -17,15 +17,14 @@
   - Saved settings use STORAGE_KEY in the script. Change it to start with fresh data.
 
   DATA NOTE
-  Prices come from public 1-minute feeds. Indicators and signals are calculated in the browser.
-  The only external file is TradingView tv.js on the Chart tab.
+  Prices, signals and results are simulated for this demo. The only external file is TradingView tv.js on the Chart tab.
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0a0618">
-  <meta name="description" content="ISHAN PRO V.2 - live trading signal dashboard with real 1-minute candles and browser-calculated indicators.">
+  <meta name="description" content="ISHAN PRO V.2 - a dark-themed live trading signal dashboard with unlimited access and simulated market data.">
   <title>ISHAN PRO V.2 - Trading Signal Dashboard</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0618'/%3E%3Cpath d='M34 6c2 10 14 14 14 28a16 16 0 0 1-32 0c0-8 5-13 9-17 0 6 2 9 5 11 0-9 1-16 4-22z' fill='%2300ff88'/%3E%3C/svg%3E">
   <style>
@@ -744,7 +743,7 @@
     </nav>
 
     <!-- ============ LIVE PRICE TICKER ============ -->
-    <section class="ticker-shell" aria-label="Live market ticker. Prices update from public feeds.">
+    <section class="ticker-shell" aria-label="Live market ticker. Prices are simulated.">
       <div class="ticker-track" id="tickerTrack"></div>
     </section>
 
@@ -783,7 +782,7 @@
           <div class="signal-foot">
             <div><span class="meta-label">Entry</span><span class="meta-value" id="entryPrice">—</span></div>
             <div><span class="meta-label">Expiry</span><span class="meta-value" id="expiryDuration">60s</span></div>
-            <div><span class="meta-label">Feed</span><span class="meta-value meta-demo" id="feedLabel">Live</span></div>
+            <div><span class="meta-label">Feed</span><span class="meta-value meta-demo">Simulated</span></div>
           </div>
         </article>
 
@@ -973,7 +972,7 @@
     </section>
 
     <footer class="app-footer">
-      <strong>ISHAN PRO V.2</strong> is a live dashboard. Prices come from public feeds, signals use real indicator values. This is not financial advice.
+      <strong>ISHAN PRO V.2</strong> is a demo dashboard. Prices, signals and results are simulated for illustration only. This is not financial advice.
     </footer>
   </main>
 
@@ -1002,7 +1001,7 @@
         <h3>How the panel reads it</h3>
         <ul id="infoPoints"></ul>
       </div>
-      <div class="modal-note">Indicator readings are calculated from live 1-minute candles in your browser. This is not financial advice.</div>
+      <div class="modal-note">Indicator readings in this demo are simulated. Use them to learn the layout, not to place real trades.</div>
       <button class="btn btn-neon modal-close-btn" type="button" data-close-dialog="infoDialog">Close</button>
     </div>
   </dialog>
@@ -1026,1721 +1025,1157 @@
   </dialog>
 
   <script>
-'use strict';
+    'use strict';
 
-/* ================================================================
-   1. CONFIGURATION
-   Change APP_NAME, branding and STORAGE_KEY to rename the panel.
-   Prices, pairs, pips and TradingView symbols are listed here.
-   ================================================================ */
-const APP_NAME = 'ISHAN PRO V.2';
-const STORAGE_KEY = 'ishanProV2.live.v1';
-const DEFAULT_SETTINGS = Object.freeze({ sound: true, autoGenerate: true, duration: 60, threshold: 70 });
-const MIN_DURATION = 10, MAX_DURATION = 300;
-const MIN_THRESHOLD = 70, MAX_THRESHOLD = 90;
-const MAX_HISTORY = 100;
-const NEXT_SIGNAL_DELAY = 3000;   // ms after a result before the next attempt
-const TICKER_REFRESH = 5000;      // ms between live feed refreshes for the selected pair
-const TICKER_ALL_REFRESH = 30000; // ms between refreshes of the other ticker pairs
-const FETCH_RETRY_DELAY = 5000;   // ms between retries when live data fails
-const WAIT_RETRY_DELAY = 10000;   // ms between checks when indicators do not align
-const CANDLE_CACHE_MS = 2500;     // short cache to avoid duplicate requests
+    /* ================================================================
+       1. CONFIGURATION
+       Change APP_NAME, branding and STORAGE_KEY to rename the panel.
+       Prices, pairs, pips and TradingView symbols are listed here.
+       ================================================================ */
+    const APP_NAME = 'ISHAN PRO V.2';
+    const STORAGE_KEY = 'ishanProV2.state';
+    const DEFAULT_SETTINGS = Object.freeze({ sound: true, autoGenerate: true, duration: 60, threshold: 70 });
+    const MIN_DURATION = 10, MAX_DURATION = 300;
+    const MIN_THRESHOLD = 70, MAX_THRESHOLD = 90;
+    const MAX_HISTORY = 100;
+    const NEXT_SIGNAL_DELAY = 3000;  // ms after a result before the next signal
+    const DEMO_WIN_RATE = 0.80;      // simulated win rate for this demo
+    const TICKER_REFRESH = 5000;     // ms between mock price updates
 
-const PAIRS = [
-  { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.08425, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURUSD', yahoo: 'EURUSD=X', td: 'EUR/USD' },
-  { symbol: 'GBPUSD', label: 'British Pound / US Dollar', base: 1.27150, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPUSD', yahoo: 'GBPUSD=X' },
-  { symbol: 'USDJPY', label: 'US Dollar / Japanese Yen', base: 151.420, decimals: 3, pip: 0.01, volatility: 0.00040, tv: 'FX:USDJPY', yahoo: 'USDJPY=X', td: 'USD/JPY' },
-  { symbol: 'AUDUSD', label: 'Australian Dollar / US Dollar', base: 0.65840, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDUSD', yahoo: 'AUDUSD=X' },
-  { symbol: 'USDCAD', label: 'US Dollar / Canadian Dollar', base: 1.36250, decimals: 5, pip: 0.0001, volatility: 0.00040, tv: 'FX:USDCAD', yahoo: 'USDCAD=X' },
-  { symbol: 'USDCHF', label: 'US Dollar / Swiss Franc', base: 0.88420, decimals: 5, pip: 0.0001, volatility: 0.00040, tv: 'FX:USDCHF', yahoo: 'USDCHF=X' },
-  { symbol: 'NZDUSD', label: 'New Zealand Dollar / US Dollar', base: 0.60410, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDUSD', yahoo: 'NZDUSD=X' },
-  { symbol: 'EURGBP', label: 'Euro / British Pound', base: 0.85270, decimals: 5, pip: 0.0001, volatility: 0.00035, tv: 'FX:EURGBP', yahoo: 'EURGBP=X' },
-  { symbol: 'EURJPY', label: 'Euro / Japanese Yen', base: 164.250, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:EURJPY', yahoo: 'EURJPY=X' },
-  { symbol: 'GBPJPY', label: 'British Pound / Japanese Yen', base: 192.050, decimals: 3, pip: 0.01, volatility: 0.00055, tv: 'FX:GBPJPY', yahoo: 'GBPJPY=X' },
-  { symbol: 'AUDJPY', label: 'Australian Dollar / Japanese Yen', base: 99.700, decimals: 3, pip: 0.01, volatility: 0.00050, tv: 'FX:AUDJPY', yahoo: 'AUDJPY=X' },
-  { symbol: 'XAUUSD', label: 'Gold', base: 2358.40, decimals: 2, pip: 0.10, volatility: 0.00070, tv: 'OANDA:XAUUSD', yahoo: 'GC=F' },
-  { symbol: 'XAGUSD', label: 'Silver', base: 28.650, decimals: 3, pip: 0.01, volatility: 0.00080, tv: 'OANDA:XAGUSD', yahoo: 'SI=F' }
-];
-const PAIR_MAP = Object.fromEntries(PAIRS.map(pair => [pair.symbol, pair]));
+    const PAIRS = [
+      { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.08425, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURUSD' },
+      { symbol: 'GBPUSD', label: 'British Pound / US Dollar', base: 1.27150, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPUSD' },
+      { symbol: 'USDJPY', label: 'US Dollar / Japanese Yen', base: 151.420, decimals: 3, pip: 0.01, volatility: 0.00040, tv: 'FX:USDJPY' },
+      { symbol: 'AUDUSD', label: 'Australian Dollar / US Dollar', base: 0.65840, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDUSD' },
+      { symbol: 'USDCAD', label: 'US Dollar / Canadian Dollar', base: 1.36250, decimals: 5, pip: 0.0001, volatility: 0.00040, tv: 'FX:USDCAD' },
+      { symbol: 'USDCHF', label: 'US Dollar / Swiss Franc', base: 0.88420, decimals: 5, pip: 0.0001, volatility: 0.00040, tv: 'FX:USDCHF' },
+      { symbol: 'NZDUSD', label: 'New Zealand Dollar / US Dollar', base: 0.60410, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDUSD' },
+      { symbol: 'EURGBP', label: 'Euro / British Pound', base: 0.85270, decimals: 5, pip: 0.0001, volatility: 0.00035, tv: 'FX:EURGBP' },
+      { symbol: 'EURJPY', label: 'Euro / Japanese Yen', base: 164.250, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:EURJPY' },
+      { symbol: 'GBPJPY', label: 'British Pound / Japanese Yen', base: 192.050, decimals: 3, pip: 0.01, volatility: 0.00055, tv: 'FX:GBPJPY' },
+      { symbol: 'AUDJPY', label: 'Australian Dollar / Japanese Yen', base: 99.700, decimals: 3, pip: 0.01, volatility: 0.00050, tv: 'FX:AUDJPY' },
+      { symbol: 'XAUUSD', label: 'Gold', base: 2358.40, decimals: 2, pip: 0.10, volatility: 0.00070, tv: 'OANDA:XAUUSD' },
+      { symbol: 'XAGUSD', label: 'Silver', base: 28.650, decimals: 3, pip: 0.01, volatility: 0.00080, tv: 'OANDA:XAGUSD' }
+    ];
+    const PAIR_MAP = Object.fromEntries(PAIRS.map(pair => [pair.symbol, pair]));
 
-// Six indicator cards for the Indicators tab and their details modal.
-function iconSvg(paths) {
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
-}
-const INDICATORS = [
-  {
-    id: 'rsi', title: 'RSI Sniper',
-    short: 'Spots momentum exhaustion before the candle turns.',
-    detail: 'The Relative Strength Index measures how fast price is moving. The panel watches for turns near the 30 and 70 levels and checks whether momentum supports the next candle.',
-    points: ['RSI above 50 supports CALL setups. Below 50 supports PUT setups.', 'Readings above 70 or below 30 warn that momentum is stretched.', 'A move back from an extreme is treated as an early reversal clue.'],
-    accent: '#00ff88', accent2: '#00c8ff', iconBg: 'linear-gradient(135deg, rgba(0,255,136,.22), rgba(0,200,255,.10))', iconColor: '#67ffbc',
-    icon: iconSvg('<path d="M3 12h4l2.5-7 5 14L17 12h4"/>')
-  },
-  {
-    id: 'ema', title: 'EMA Crossover',
-    short: 'Tracks the 9/21 EMA cross for early trend entries.',
-    detail: 'Two exponential moving averages smooth the price. The fast 9 EMA reacts first, while the slower 21 EMA shows the underlying trend. Their cross marks a shift in short-term control.',
-    points: ['9 EMA above 21 EMA is read as bullish for CALL signals.', '9 EMA below 21 EMA is read as bearish for PUT signals.', 'A fresh cross carries more weight than a wide, old gap.'],
-    accent: '#00c8ff', accent2: '#a78bfa', iconBg: 'linear-gradient(135deg, rgba(0,200,255,.22), rgba(167,139,250,.12))', iconColor: '#7ee3ff',
-    icon: iconSvg('<path d="M3 15c4-8 7 2 11-5s5-2 7-4"/><path d="M3 19c4-8 7 2 11-5s5-2 7-4" opacity=".5"/>')
-  },
-  {
-    id: 'bollinger', title: 'Bollinger Blast',
-    short: 'Flags volatility squeezes and band breakouts.',
-    detail: 'Bollinger Bands wrap price in a middle average and two volatility bands. When the bands tighten, a sharp move often follows. A push outside a band shows strong momentum.',
-    points: ['A squeeze means low volatility before a larger move.', 'A close outside the upper band supports CALL momentum.', 'A close outside the lower band supports PUT momentum.'],
-    accent: '#a78bfa', accent2: '#00c8ff', iconBg: 'linear-gradient(135deg, rgba(167,139,250,.25), rgba(0,200,255,.10))', iconColor: '#c4b5fd',
-    icon: iconSvg('<path d="M4 12h16"/><path d="M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4"/>')
-  },
-  {
-    id: 'sr', title: 'S/R Auto Lines',
-    short: 'Marks the nearest support and resistance levels automatically.',
-    detail: 'Support and resistance are price levels where the market has paused or reversed before. The panel plots the closest lines on both sides of price and counts candle touches.',
-    points: ['A CALL setup looks for a hold or break above a resistance line.', 'A PUT setup looks for a rejection or break below a support line.', 'Three touches on a line mark it as well tested.'],
-    accent: '#ffaa00', accent2: '#ff4d6d', iconBg: 'linear-gradient(135deg, rgba(255,170,0,.22), rgba(255,77,109,.10))', iconColor: '#ffc44d',
-    icon: iconSvg('<path d="M3 7h18M3 17h18"/><path d="M8 4v6M16 14v6"/>')
-  },
-  {
-    id: 'trendline', title: 'Trendline Master',
-    short: 'Connects higher lows and lower highs across the session.',
-    detail: 'A trendline links swing points to show the path of least resistance. Rising lows point to buyers in control, while falling highs point to sellers in control.',
-    points: ['Higher lows keep the trend bias bullish for CALL signals.', 'Lower highs keep the trend bias bearish for PUT signals.', 'A clean break of the line is an early warning of a turn.'],
-    accent: '#ff4d6d', accent2: '#ffaa00', iconBg: 'linear-gradient(135deg, rgba(255,77,109,.22), rgba(255,170,0,.10))', iconColor: '#ff8da1',
-    icon: iconSvg('<path d="M4 18l5-6 4 3 7-9"/><path d="M4 5v14h16" opacity=".5"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="15" r="1.2" fill="currentColor" stroke="none"/>')
-  },
-  {
-    id: 'candles', title: 'Candle Patterns',
-    short: 'Reads engulfing, pin bar and rejection candles in real time.',
-    detail: 'Candles show who controlled the last slice of time. A long body means conviction. A long wick means rejection. The panel looks for repeatable patterns at key levels.',
-    points: ['A bullish engulfing candle supports a CALL setup.', 'A bearish engulfing candle supports a PUT setup.', 'A pin bar at a support or resistance line signals rejection.'],
-    accent: '#ffaa00', accent2: '#00ff88', iconBg: 'linear-gradient(135deg, rgba(255,170,0,.20), rgba(0,255,136,.10))', iconColor: '#ffd166',
-    icon: iconSvg('<path d="M8 3v3M8 17v4M6 6h4v11H6zM16 4v4M16 16v4M14 8h4v8h-4z"/>')
-  }
-];
-
-/* ================================================================
-   2. SMALL UTILITIES
-   ================================================================ */
-const $ = (id) => document.getElementById(id);
-const pad2 = (value) => String(value).padStart(2, '0');
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
-const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function randomId(prefix) {
-  if (window.crypto && typeof window.crypto.randomUUID === 'function') return prefix + '-' + window.crypto.randomUUID();
-  return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-}
-function localDateKey(timestamp) {
-  const date = new Date(timestamp === undefined ? Date.now() : timestamp);
-  return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
-}
-function formatPrice(pair, value) {
-  const config = PAIR_MAP[pair];
-  return Number(value).toFixed(config ? config.decimals : 5);
-}
-function formatTime(timestamp, withSeconds) {
-  const date = new Date(timestamp);
-  const base = pad2(date.getHours()) + ':' + pad2(date.getMinutes());
-  return withSeconds ? base + ':' + pad2(date.getSeconds()) : base;
-}
-function formatCountdown(ms) {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  return pad2(Math.floor(totalSeconds / 60)) + ':' + pad2(totalSeconds % 60);
-}
-
-let toastTimer = null;
-function showToast(message) {
-  const toast = $('toast');
-  toast.textContent = message;
-  toast.classList.add('show');
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2400);
-}
-
-/* ================================================================
-   3. STATE (localStorage)
-   ================================================================ */
-function createDefaultState() {
-  return {
-    settings: { ...DEFAULT_SETTINGS },
-    history: [],
-    active: null,
-    stats: { total: 0, wins: 0, losses: 0, today: 0, day: localDateKey() }
-  };
-}
-let state = createDefaultState();
-let chartPair = 'EURUSD';     // the selected pair. Every signal uses only this pair.
-let lastResolvedId = null;    // used to animate a newly closed history row
-let nextTimer = null;
-let generationInFlight = 0;
-let resultReceivedAt = 0;
-state.status = { kind: DEFAULT_SETTINGS.autoGenerate ? 'loading' : 'paused' }; // transient UI status
-state.wait = null;            // transient WAIT details when indicators do not align
-state.result = null;          // transient last result shown in the live card
-
-function normalizeHistoryRow(row) {
-  if (!row || typeof row !== 'object') return null;
-  if (!PAIR_MAP[row.pair] || !['CALL', 'PUT'].includes(row.direction) || !['WIN', 'LOSS'].includes(row.result)) return null;
-  const createdAt = Number(row.createdAt);
-  const resolvedAt = Number(row.resolvedAt);
-  if (!Number.isFinite(createdAt) || !Number.isFinite(resolvedAt)) return null;
-  return {
-    id: String(row.id || randomId('sig')),
-    pair: row.pair,
-    direction: row.direction,
-    confidence: clamp(Math.round(Number(row.confidence) || 80), MIN_THRESHOLD, MAX_THRESHOLD),
-    result: row.result,
-    pips: Number.isFinite(Number(row.pips)) ? Number(row.pips) : 0,
-    createdAt: createdAt,
-    resolvedAt: resolvedAt
-  };
-}
-
-function normalizeActive(active) {
-  if (!active || typeof active !== 'object') return null;
-  if (!PAIR_MAP[active.pair] || !['CALL', 'PUT'].includes(active.direction)) return null;
-  const createdAt = Number(active.createdAt);
-  const endsAt = Number(active.endsAt);
-  const entryPrice = Number(active.entryPrice);
-  if (![createdAt, endsAt, entryPrice].every(Number.isFinite)) return null;
-  if (!Array.isArray(active.lines) || active.lines.length < 2) return null;
-  const duration = clamp(Math.round(Number(active.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
-  const defaultSide = active.direction === 'CALL' ? 'R' : 'S';
-  const lines = active.lines.slice(0, 2).map((line, index) => {
-    const side = line && (line.side === 'R' || line.side === 'S') ? line.side : defaultSide;
-    const price = Number(line && line.price);
-    const fractionsOk = line && Array.isArray(line.touchFractions) && line.touchFractions.length === 3 && line.touchFractions.every(f => Number.isFinite(Number(f)));
-    return {
-      side: side,
-      price: Number.isFinite(price) ? price : entryPrice,
-      touches: clamp(Math.round(Number(line && line.touches) || 0), 0, 3),
-      touchFractions: fractionsOk ? line.touchFractions.map(Number) : [0.16 + index * 0.11, 0.38 + index * 0.11, 0.60 + index * 0.11]
-    };
-  });
-  const indicators = Array.isArray(active.indicators)
-    ? active.indicators.filter(item => item && typeof item.name === 'string' && typeof item.value === 'string').slice(0, 8).map(item => ({
-        name: item.name.slice(0, 26),
-        value: item.value.slice(0, 30),
-        tone: ['bull', 'bear', 'neutral'].includes(item.tone) ? item.tone : 'neutral'
-      }))
-    : [];
-  return {
-    id: String(active.id || randomId('sig')),
-    pair: active.pair,
-    direction: active.direction,
-    confidence: clamp(Math.round(Number(active.confidence) || 80), MIN_THRESHOLD, MAX_THRESHOLD),
-    duration: duration,
-    createdAt: createdAt,
-    endsAt: endsAt,
-    entryPrice: entryPrice,
-    lines: lines,
-    indicators: indicators,
-    reason: typeof active.reason === 'string' ? active.reason.slice(0, 320) : ''
-  };
-}
-
-function loadState() {
-  const base = createDefaultState();
-  let saved = null;
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return base;
-    saved = JSON.parse(raw);
-  } catch (error) {
-    return base;
-  }
-  if (!saved || typeof saved !== 'object') return base;
-
-  const savedSettings = saved.settings && typeof saved.settings === 'object' ? saved.settings : {};
-  base.settings.sound = typeof savedSettings.sound === 'boolean' ? savedSettings.sound : DEFAULT_SETTINGS.sound;
-  base.settings.autoGenerate = typeof savedSettings.autoGenerate === 'boolean' ? savedSettings.autoGenerate : DEFAULT_SETTINGS.autoGenerate;
-  base.settings.duration = clamp(Math.round(Number(savedSettings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
-  base.settings.threshold = clamp(Math.round(Number(savedSettings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
-
-  if (Array.isArray(saved.history)) base.history = saved.history.map(normalizeHistoryRow).filter(Boolean).slice(0, MAX_HISTORY);
-  base.active = normalizeActive(saved.active);
-
-  const savedStats = saved.stats && typeof saved.stats === 'object' ? saved.stats : null;
-  const today = localDateKey();
-  if (savedStats && (Number.isFinite(Number(savedStats.wins)) || Number.isFinite(Number(savedStats.losses)))) {
-    const wins = Math.max(0, Math.round(Number(savedStats.wins) || 0));
-    const losses = Math.max(0, Math.round(Number(savedStats.losses) || 0));
-    base.stats = {
-      total: wins + losses,
-      wins: wins,
-      losses: losses,
-      today: savedStats.day === today ? Math.max(0, Math.round(Number(savedStats.today) || 0)) : 0,
-      day: today
-    };
-  } else {
-    const wins = base.history.filter(row => row.result === 'WIN').length;
-    const losses = base.history.filter(row => row.result === 'LOSS').length;
-    base.stats = {
-      total: wins + losses,
-      wins: wins,
-      losses: losses,
-      today: base.history.filter(row => localDateKey(row.resolvedAt) === today).length,
-      day: today
-    };
-  }
-  base.pair = typeof saved.pair === 'string' && PAIR_MAP[saved.pair] ? saved.pair : 'EURUSD';
-  return base;
-}
-
-function saveState() {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      settings: state.settings,
-      pair: chartPair,
-      history: state.history,
-      active: state.active,
-      stats: state.stats
-    }));
-  } catch (error) {
-    // Storage can be full or blocked. The dashboard still works for this session.
-  }
-}
-
-function ensureToday() {
-  const today = localDateKey();
-  if (state.stats.day !== today) {
-    state.stats.day = today;
-    state.stats.today = 0;
-  }
-}
-
-/* ================================================================
-   4. LIVE MARKET DATA (public CORS sources, browser only)
-   Twelve Data demo key for EUR/USD and USD/JPY, Yahoo Finance via
-   public readers for every other pair. All requests run in the browser.
-   ================================================================ */
-const market = {};      // symbol -> { price, open, changePct }
-const feedCache = {};   // symbol -> { candles, price, prevClose, label, shortLabel, fetchedAt }
-const inflight = new Map();
-let feedState = { status: 'loading', error: '' }; // status for the selected pair feed
-let resolving = false;
-
-function nowSec() { return Math.floor(Date.now() / 1000); }
-
-function fetchWithTimeout(url, timeoutMs, asJson) {
-  const ctrl = new AbortController();
-  const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
-  return fetch(url, { signal: ctrl.signal, cache: 'no-store' })
-    .then(res => {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return asJson ? res.json() : res.text();
-    })
-    .finally(() => window.clearTimeout(timer));
-}
-
-function parseUtcDateTime(s) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/.exec(s);
-  if (!m) return NaN;
-  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || '0')) / 1000;
-}
-
-function cleanCandles(raw) {
-  const seen = new Map();
-  for (const c of raw) {
-    const o = Number(c.open), h = Number(c.high), l = Number(c.low), cl = Number(c.close);
-    if (![o, h, l, cl].every(x => Number.isFinite(x) && x > 0)) continue;
-    const ts = Math.trunc(Number(c.ts));
-    if (!Number.isFinite(ts)) continue;
-    seen.set(ts, { ts: ts, open: o, high: Math.max(h, o, cl), low: Math.min(l, o, cl), close: cl });
-  }
-  return [...seen.values()].sort((a, b) => a.ts - b.ts);
-}
-
-async function fetchTwelveData(config) {
-  const url = 'https://api.twelvedata.com/time_series?symbol=' + encodeURIComponent(config.td) +
-    '&interval=1min&outputsize=300&timezone=UTC&apikey=demo&format=JSON';
-  const j = await fetchWithTimeout(url, 20000, true);
-  if (!j || j.status === 'error' || !Array.isArray(j.values)) {
-    throw new Error(String(j && j.message ? j.message : 'Twelve Data error'));
-  }
-  const raw = [];
-  for (const row of j.values) {
-    const ts = parseUtcDateTime(String(row.datetime || ''));
-    if (!Number.isFinite(ts)) continue;
-    raw.push({ ts: ts, open: row.open, high: row.high, low: row.low, close: row.close });
-  }
-  const candles = cleanCandles(raw);
-  if (candles.length < 60) throw new Error('Twelve Data returned too few candles');
-  const last = candles[candles.length - 1];
-  return {
-    candles: candles,
-    price: last.close,
-    prevClose: candles[0].open,
-    label: 'Twelve Data (' + config.td + ', demo key)',
-    shortLabel: 'Twelve Data',
-    source: 'twelvedata_demo'
-  };
-}
-
-async function fetchYahoo(config) {
-  const yUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(config.yahoo) +
-    '?interval=1m&range=1d&includePrePost=false';
-  const targets = [
-    'https://r.jina.ai/' + yUrl,
-    'https://api.allorigins.win/raw?url=' + encodeURIComponent(yUrl),
-    'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(yUrl)
-  ];
-  const errors = [];
-  for (const url of targets) {
-    try {
-      const text = await fetchWithTimeout(url, 25000, false);
-      const start = text.indexOf('{"chart"');
-      if (start < 0) throw new Error('response has no chart JSON');
-      const payload = JSON.parse(text.slice(start));
-      const chart = payload && payload.chart ? payload.chart : {};
-      if (chart.error) throw new Error(String(chart.error.description || chart.error));
-      const res = Array.isArray(chart.result) ? chart.result[0] : null;
-      if (!res) throw new Error('Yahoo returned no result');
-      const meta = res.meta || {};
-      const tsList = res.timestamp || [];
-      const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
-      const opens = q.open || [], highs = q.high || [], lows = q.low || [], closes = q.close || [];
-      const raw = [];
-      for (let i = 0; i < tsList.length; i++) {
-        if (closes[i] == null || opens[i] == null || highs[i] == null || lows[i] == null) continue;
-        raw.push({ ts: tsList[i], open: opens[i], high: highs[i], low: lows[i], close: closes[i] });
+    // Six indicator cards for the Indicators tab and their details modal.
+    function iconSvg(paths) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+    }
+    const INDICATORS = [
+      {
+        id: 'rsi', title: 'RSI Sniper',
+        short: 'Spots momentum exhaustion before the candle turns.',
+        detail: 'The Relative Strength Index measures how fast price is moving. The panel watches for turns near the 30 and 70 levels and checks whether momentum supports the next candle.',
+        points: ['RSI above 50 supports CALL setups. Below 50 supports PUT setups.', 'Readings above 70 or below 30 warn that momentum is stretched.', 'A move back from an extreme is treated as an early reversal clue.'],
+        accent: '#00ff88', accent2: '#00c8ff', iconBg: 'linear-gradient(135deg, rgba(0,255,136,.22), rgba(0,200,255,.10))', iconColor: '#67ffbc',
+        icon: iconSvg('<path d="M3 12h4l2.5-7 5 14L17 12h4"/>')
+      },
+      {
+        id: 'ema', title: 'EMA Crossover',
+        short: 'Tracks the 9/21 EMA cross for early trend entries.',
+        detail: 'Two exponential moving averages smooth the price. The fast 9 EMA reacts first, while the slower 21 EMA shows the underlying trend. Their cross marks a shift in short-term control.',
+        points: ['9 EMA above 21 EMA is read as bullish for CALL signals.', '9 EMA below 21 EMA is read as bearish for PUT signals.', 'A fresh cross carries more weight than a wide, old gap.'],
+        accent: '#00c8ff', accent2: '#a78bfa', iconBg: 'linear-gradient(135deg, rgba(0,200,255,.22), rgba(167,139,250,.12))', iconColor: '#7ee3ff',
+        icon: iconSvg('<path d="M3 15c4-8 7 2 11-5s5-2 7-4"/><path d="M3 19c4-8 7 2 11-5s5-2 7-4" opacity=".5"/>')
+      },
+      {
+        id: 'bollinger', title: 'Bollinger Blast',
+        short: 'Flags volatility squeezes and band breakouts.',
+        detail: 'Bollinger Bands wrap price in a middle average and two volatility bands. When the bands tighten, a sharp move often follows. A push outside a band shows strong momentum.',
+        points: ['A squeeze means low volatility before a larger move.', 'A close outside the upper band supports CALL momentum.', 'A close outside the lower band supports PUT momentum.'],
+        accent: '#a78bfa', accent2: '#00c8ff', iconBg: 'linear-gradient(135deg, rgba(167,139,250,.25), rgba(0,200,255,.10))', iconColor: '#c4b5fd',
+        icon: iconSvg('<path d="M4 12h16"/><path d="M4 12l4-4M4 12l4 4M20 12l-4-4M20 12l-4 4"/>')
+      },
+      {
+        id: 'sr', title: 'S/R Auto Lines',
+        short: 'Marks the nearest support and resistance levels automatically.',
+        detail: 'Support and resistance are price levels where the market has paused or reversed before. The panel plots the closest lines on both sides of price and counts candle touches.',
+        points: ['A CALL setup looks for a hold or break above a resistance line.', 'A PUT setup looks for a rejection or break below a support line.', 'Three touches on a line mark it as well tested.'],
+        accent: '#ffaa00', accent2: '#ff4d6d', iconBg: 'linear-gradient(135deg, rgba(255,170,0,.22), rgba(255,77,109,.10))', iconColor: '#ffc44d',
+        icon: iconSvg('<path d="M3 7h18M3 17h18"/><path d="M8 4v6M16 14v6"/>')
+      },
+      {
+        id: 'trendline', title: 'Trendline Master',
+        short: 'Connects higher lows and lower highs across the session.',
+        detail: 'A trendline links swing points to show the path of least resistance. Rising lows point to buyers in control, while falling highs point to sellers in control.',
+        points: ['Higher lows keep the trend bias bullish for CALL signals.', 'Lower highs keep the trend bias bearish for PUT signals.', 'A clean break of the line is an early warning of a turn.'],
+        accent: '#ff4d6d', accent2: '#ffaa00', iconBg: 'linear-gradient(135deg, rgba(255,77,109,.22), rgba(255,170,0,.10))', iconColor: '#ff8da1',
+        icon: iconSvg('<path d="M4 18l5-6 4 3 7-9"/><path d="M4 5v14h16" opacity=".5"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="13" cy="15" r="1.2" fill="currentColor" stroke="none"/>')
+      },
+      {
+        id: 'candles', title: 'Candle Patterns',
+        short: 'Reads engulfing, pin bar and rejection candles in real time.',
+        detail: 'Candles show who controlled the last slice of time. A long body means conviction. A long wick means rejection. The panel looks for repeatable patterns at key levels.',
+        points: ['A bullish engulfing candle supports a CALL setup.', 'A bearish engulfing candle supports a PUT setup.', 'A pin bar at a support or resistance line signals rejection.'],
+        accent: '#ffaa00', accent2: '#00ff88', iconBg: 'linear-gradient(135deg, rgba(255,170,0,.20), rgba(0,255,136,.10))', iconColor: '#ffd166',
+        icon: iconSvg('<path d="M8 3v3M8 17v4M6 6h4v11H6zM16 4v4M16 16v4M14 8h4v8h-4z"/>')
       }
-      const candles = cleanCandles(raw);
-      if (candles.length < 60) throw new Error('Yahoo returned too few candles');
-      const last = candles[candles.length - 1];
-      const livePrice = Number(meta.regularMarketPrice);
-      const prevClose = Number(meta.chartPreviousClose != null ? meta.chartPreviousClose : meta.previousClose);
+    ];
+
+    /* ================================================================
+       2. SMALL UTILITIES
+       ================================================================ */
+    const $ = (id) => document.getElementById(id);
+    const pad2 = (value) => String(value).padStart(2, '0');
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function randomId(prefix) {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return prefix + '-' + window.crypto.randomUUID();
+      return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    }
+    function localDateKey(timestamp) {
+      const date = new Date(timestamp === undefined ? Date.now() : timestamp);
+      return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
+    }
+    function formatPrice(pair, value) {
+      const config = PAIR_MAP[pair];
+      return Number(value).toFixed(config ? config.decimals : 5);
+    }
+    function formatTime(timestamp, withSeconds) {
+      const date = new Date(timestamp);
+      const base = pad2(date.getHours()) + ':' + pad2(date.getMinutes());
+      return withSeconds ? base + ':' + pad2(date.getSeconds()) : base;
+    }
+    function formatCountdown(ms) {
+      const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
+      return pad2(Math.floor(totalSeconds / 60)) + ':' + pad2(totalSeconds % 60);
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = $('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toast.classList.remove('show'), 2400);
+    }
+
+    /* ================================================================
+       3. STATE (localStorage)
+       ================================================================ */
+    function createDefaultState() {
       return {
-        candles: candles,
-        price: Number.isFinite(livePrice) && livePrice > 0 ? livePrice : last.close,
-        prevClose: Number.isFinite(prevClose) && prevClose > 0 ? prevClose : candles[0].open,
-        label: 'Yahoo Finance (' + config.symbol + ' via public reader)',
-        shortLabel: 'Yahoo Finance',
-        source: 'yahoo'
+        settings: { ...DEFAULT_SETTINGS },
+        history: [],
+        active: null,
+        stats: { total: 0, wins: 0, losses: 0, today: 0, day: localDateKey() }
       };
-    } catch (error) {
-      errors.push(String(error && error.message ? error.message : error));
     }
-  }
-  throw new Error(errors.join(' | ') || 'Yahoo feed failed');
-}
+    let state = createDefaultState();
+    let chartPair = 'EURUSD';     // the selected pair. Every signal uses only this pair.
+    let lastResolvedId = null;    // used to animate a newly closed history row
+    let nextTimer = null;
+    let generationInFlight = 0;
+    let resultReceivedAt = 0;
 
-function fetchPairData(symbol, options) {
-  const force = Boolean(options && options.force);
-  const cached = feedCache[symbol];
-  if (!force && cached && Date.now() - cached.fetchedAt < CANDLE_CACHE_MS) {
-    return Promise.resolve(cached);
-  }
-  if (inflight.has(symbol)) return inflight.get(symbol);
-  const config = PAIR_MAP[symbol];
-  if (!config) return Promise.reject(new Error('Unknown pair'));
-  const promise = (async () => {
-    let data;
-    if (config.td) {
+    function normalizeHistoryRow(row) {
+      if (!row || typeof row !== 'object') return null;
+      if (!PAIR_MAP[row.pair] || !['CALL', 'PUT'].includes(row.direction) || !['WIN', 'LOSS'].includes(row.result)) return null;
+      const createdAt = Number(row.createdAt);
+      const resolvedAt = Number(row.resolvedAt);
+      if (!Number.isFinite(createdAt) || !Number.isFinite(resolvedAt)) return null;
+      return {
+        id: String(row.id || randomId('sig')),
+        pair: row.pair,
+        direction: row.direction,
+        confidence: clamp(Math.round(Number(row.confidence) || 80), MIN_THRESHOLD, MAX_THRESHOLD),
+        result: row.result,
+        pips: Number.isFinite(Number(row.pips)) ? Number(row.pips) : 0,
+        createdAt: createdAt,
+        resolvedAt: resolvedAt
+      };
+    }
+
+    function normalizeActive(active) {
+      if (!active || typeof active !== 'object') return null;
+      if (!PAIR_MAP[active.pair] || !['CALL', 'PUT'].includes(active.direction)) return null;
+      const createdAt = Number(active.createdAt);
+      const endsAt = Number(active.endsAt);
+      const entryPrice = Number(active.entryPrice);
+      if (![createdAt, endsAt, entryPrice].every(Number.isFinite)) return null;
+      if (!Array.isArray(active.lines) || active.lines.length < 2) return null;
+      const duration = clamp(Math.round(Number(active.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
+      const defaultSide = active.direction === 'CALL' ? 'R' : 'S';
+      const lines = active.lines.slice(0, 2).map((line, index) => {
+        const side = line && (line.side === 'R' || line.side === 'S') ? line.side : defaultSide;
+        const price = Number(line && line.price);
+        const fractionsOk = line && Array.isArray(line.touchFractions) && line.touchFractions.length === 3 && line.touchFractions.every(f => Number.isFinite(Number(f)));
+        return {
+          side: side,
+          price: Number.isFinite(price) ? price : entryPrice,
+          touches: clamp(Math.round(Number(line && line.touches) || 0), 0, 3),
+          touchFractions: fractionsOk ? line.touchFractions.map(Number) : [0.16 + index * 0.11, 0.38 + index * 0.11, 0.60 + index * 0.11]
+        };
+      });
+      const indicators = Array.isArray(active.indicators)
+        ? active.indicators.filter(item => item && typeof item.name === 'string' && typeof item.value === 'string').slice(0, 8).map(item => ({
+            name: item.name.slice(0, 26),
+            value: item.value.slice(0, 30),
+            tone: ['bull', 'bear', 'neutral'].includes(item.tone) ? item.tone : 'neutral'
+          }))
+        : [];
+      return {
+        id: String(active.id || randomId('sig')),
+        pair: active.pair,
+        direction: active.direction,
+        confidence: clamp(Math.round(Number(active.confidence) || 80), MIN_THRESHOLD, MAX_THRESHOLD),
+        duration: duration,
+        createdAt: createdAt,
+        endsAt: endsAt,
+        entryPrice: entryPrice,
+        lines: lines,
+        indicators: indicators,
+        reason: typeof active.reason === 'string' ? active.reason.slice(0, 320) : ''
+      };
+    }
+
+    function loadState() {
+      const base = createDefaultState();
+      let saved = null;
       try {
-        data = await fetchTwelveData(config);
-      } catch (tdError) {
-        data = await fetchYahoo(config);
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return base;
+        saved = JSON.parse(raw);
+      } catch (error) {
+        return base;
       }
-    } else {
-      data = await fetchYahoo(config);
-    }
-    data.fetchedAt = Date.now();
-    feedCache[symbol] = data;
-    return data;
-  })().finally(() => inflight.delete(symbol));
-  inflight.set(symbol, promise);
-  return promise;
-}
+      if (!saved || typeof saved !== 'object') return base;
 
-function updateMarketFromData(symbol, data) {
-  if (!data || !Number.isFinite(data.price) || data.price <= 0) return;
-  const fallbackOpen = data.candles && data.candles.length ? data.candles[0].open : data.price;
-  const open = Number.isFinite(data.prevClose) && data.prevClose > 0 ? data.prevClose : fallbackOpen;
-  market[symbol] = {
-    price: data.price,
-    open: open,
-    changePct: open > 0 ? ((data.price - open) / open) * 100 : 0
-  };
-}
+      const savedSettings = saved.settings && typeof saved.settings === 'object' ? saved.settings : {};
+      base.settings.sound = typeof savedSettings.sound === 'boolean' ? savedSettings.sound : DEFAULT_SETTINGS.sound;
+      base.settings.autoGenerate = typeof savedSettings.autoGenerate === 'boolean' ? savedSettings.autoGenerate : DEFAULT_SETTINGS.autoGenerate;
+      base.settings.duration = clamp(Math.round(Number(savedSettings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
+      base.settings.threshold = clamp(Math.round(Number(savedSettings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
 
-function buildTicker() {
-  const track = $('tickerTrack');
-  track.innerHTML = '';
-  for (let copy = 0; copy < 2; copy++) {
-    const group = document.createElement('div');
-    group.className = 'ticker-group';
-    if (copy === 1) group.setAttribute('aria-hidden', 'true');
-    PAIRS.forEach(pair => {
-      const item = document.createElement('div');
-      item.className = 'ticker-item';
-      item.dataset.pair = pair.symbol;
-      item.innerHTML = '<span class="ticker-symbol">' + pair.symbol + '</span><span class="ticker-price"></span><span class="ticker-change"></span>';
-      group.appendChild(item);
-    });
-    track.appendChild(group);
-  }
-  paintTicker();
-}
+      if (Array.isArray(saved.history)) base.history = saved.history.map(normalizeHistoryRow).filter(Boolean).slice(0, MAX_HISTORY);
+      base.active = normalizeActive(saved.active);
 
-function paintTicker(animate) {
-  document.querySelectorAll('.ticker-item').forEach(item => {
-    const quote = market[item.dataset.pair];
-    if (!quote) {
-      item.classList.remove('up', 'down');
-      item.querySelector('.ticker-price').textContent = '—';
-      item.querySelector('.ticker-change').textContent = '…';
-      return;
-    }
-    const up = quote.changePct >= 0;
-    item.classList.toggle('up', up);
-    item.classList.toggle('down', !up);
-    item.querySelector('.ticker-price').textContent = formatPrice(item.dataset.pair, quote.price);
-    item.querySelector('.ticker-change').textContent = (up ? '▲ +' : '▼ ') + quote.changePct.toFixed(2) + '%';
-    if (animate) {
-      item.classList.remove('flash');
-      void item.offsetWidth;
-      item.classList.add('flash');
-    }
-  });
-}
-
-let tickerBusy = false;
-async function refreshTickerAll() {
-  if (tickerBusy) return;
-  tickerBusy = true;
-  try {
-    const symbols = PAIRS.map(pair => pair.symbol).filter(symbol => symbol !== chartPair);
-    let index = 0;
-    const worker = async () => {
-      while (index < symbols.length) {
-        const symbol = symbols[index++];
-        try {
-          const data = await fetchPairData(symbol);
-          if (data) updateMarketFromData(symbol, data);
-        } catch (error) {
-          // Keep the last good quote. The next round tries again.
-        }
-      }
-    };
-    await Promise.all([worker(), worker(), worker()]);
-    paintTicker(false);
-  } finally {
-    tickerBusy = false;
-  }
-}
-
-function updateChartPill() {
-  const quote = market[chartPair];
-  const pill = $('chartPricePill');
-  $('chartPillSymbol').textContent = chartPair;
-  if (!quote) {
-    pill.classList.remove('up', 'down');
-    $('chartPillPrice').textContent = '—';
-    $('chartPillChange').textContent = '…';
-    return;
-  }
-  const up = quote.changePct >= 0;
-  pill.classList.toggle('up', up);
-  pill.classList.toggle('down', !up);
-  $('chartPillPrice').textContent = formatPrice(chartPair, quote.price);
-  $('chartPillChange').textContent = (up ? '▲ +' : '▼ ') + quote.changePct.toFixed(2) + '%';
-}
-
-function updateFeedLabel() {
-  const el = $('feedLabel');
-  if (!el) return;
-  const data = feedCache[chartPair];
-  if (feedState.status === 'error') {
-    el.textContent = 'Retrying...';
-    el.title = feedState.error || 'Live data is not available right now.';
-    return;
-  }
-  if (data) {
-    el.textContent = data.shortLabel;
-    el.title = data.label;
-  } else {
-    el.textContent = 'Live';
-    el.title = 'Live 1-minute candles from public feeds.';
-  }
-}
-
-/* ================================================================
-   5. INDICATOR MATH (calculated in the browser from 1-minute candles)
-   ================================================================ */
-function emaSeries(values, period) {
-  const out = new Array(values.length).fill(null);
-  if (values.length < period) return out;
-  const k = 2 / (period + 1);
-  let sum = 0;
-  for (let i = 0; i < period; i++) sum += values[i];
-  let prev = sum / period;
-  out[period - 1] = prev;
-  for (let i = period; i < values.length; i++) {
-    prev = values[i] * k + prev * (1 - k);
-    out[i] = prev;
-  }
-  return out;
-}
-
-function rsiSeries(closes, period) {
-  const out = new Array(closes.length).fill(null);
-  if (closes.length <= period) return out;
-  let gain = 0, loss = 0;
-  for (let i = 1; i <= period; i++) {
-    const d = closes[i] - closes[i - 1];
-    if (d >= 0) gain += d; else loss -= d;
-  }
-  let avgGain = gain / period, avgLoss = loss / period;
-  out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-  for (let i = period + 1; i < closes.length; i++) {
-    const d = closes[i] - closes[i - 1];
-    const g = d > 0 ? d : 0, l = d < 0 ? -d : 0;
-    avgGain = (avgGain * (period - 1) + g) / period;
-    avgLoss = (avgLoss * (period - 1) + l) / period;
-    out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
-  }
-  return out;
-}
-
-function macdCalc(closes, fast, slow, signalPeriod) {
-  const n = closes.length;
-  const ef = emaSeries(closes, fast), es = emaSeries(closes, slow);
-  const macd = closes.map((_, i) => (ef[i] != null && es[i] != null) ? ef[i] - es[i] : null);
-  const valid = macd.filter(v => v != null);
-  const sigValid = emaSeries(valid, signalPeriod);
-  const start = slow - 1;
-  const signal = new Array(n).fill(null);
-  for (let i = 0; i < sigValid.length; i++) {
-    if (sigValid[i] != null) signal[start + i] = sigValid[i];
-  }
-  const hist = closes.map((_, i) => (macd[i] != null && signal[i] != null) ? macd[i] - signal[i] : null);
-  return { macd: macd, signal: signal, hist: hist };
-}
-
-function bollingerCalc(closes, period, mult) {
-  const n = closes.length;
-  const mid = new Array(n).fill(null), upper = new Array(n).fill(null), lower = new Array(n).fill(null);
-  for (let i = period - 1; i < n; i++) {
-    let sum = 0, sq = 0;
-    for (let j = i - period + 1; j <= i; j++) { sum += closes[j]; sq += closes[j] * closes[j]; }
-    const m = sum / period;
-    const variance = Math.max(0, sq / period - m * m);
-    const sd = Math.sqrt(variance);
-    mid[i] = m;
-    upper[i] = m + mult * sd;
-    lower[i] = m - mult * sd;
-  }
-  return { mid: mid, upper: upper, lower: lower };
-}
-
-function atrCalc(candles, period) {
-  const n = candles.length;
-  const atr = new Array(n).fill(null);
-  if (n <= period) return atr;
-  const tr = [0];
-  for (let i = 1; i < n; i++) {
-    const c = candles[i], p = candles[i - 1];
-    tr.push(Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close)));
-  }
-  let sum = 0;
-  for (let i = 1; i <= period; i++) sum += tr[i];
-  let prev = sum / period;
-  atr[period] = prev;
-  for (let i = period + 1; i < n; i++) {
-    prev = (prev * (period - 1) + tr[i]) / period;
-    atr[i] = prev;
-  }
-  return atr;
-}
-
-function lastValue(arr) {
-  for (let i = arr.length - 1; i >= 0; i--) {
-    if (arr[i] != null && Number.isFinite(arr[i])) return arr[i];
-  }
-  return null;
-}
-
-function crossWithin(fastSeries, slowSeries, lookback) {
-  const n = fastSeries.length;
-  for (let i = n - 1; i >= Math.max(1, n - lookback); i--) {
-    const a = fastSeries[i], b = slowSeries[i];
-    const pa = fastSeries[i - 1], pb = slowSeries[i - 1];
-    if (a == null || b == null || pa == null || pb == null) continue;
-    const now = a - b, prev = pa - pb;
-    if ((now > 0 && prev <= 0) || (now < 0 && prev >= 0)) return true;
-  }
-  return false;
-}
-
-function detectPattern(candles) {
-  const n = candles.length;
-  const c = candles[n - 1];
-  const p = candles[n - 2] || c;
-  const body = Math.abs(c.close - c.open);
-  const range = Math.max(c.high - c.low, 1e-12);
-  const upperWick = c.high - Math.max(c.open, c.close);
-  const lowerWick = Math.min(c.open, c.close) - c.low;
-  const prevBody = Math.abs(p.close - p.open);
-  const bull = c.close >= c.open;
-  if (p.close < p.open && c.close > c.open && c.close >= p.open && c.open <= p.close && body > prevBody) {
-    return { label: 'Bullish engulfing', tone: 'bull' };
-  }
-  if (p.close > p.open && c.close < c.open && c.close <= p.open && c.open >= p.close && body > prevBody) {
-    return { label: 'Bearish engulfing', tone: 'bear' };
-  }
-  if (lowerWick > body * 2 && lowerWick > upperWick * 2 && body / range < 0.35) {
-    return { label: 'Bullish pin bar', tone: 'bull' };
-  }
-  if (upperWick > body * 2 && upperWick > lowerWick * 2 && body / range < 0.35) {
-    return { label: 'Bearish pin bar', tone: 'bear' };
-  }
-  if (body / range < 0.12) return { label: 'Doji (indecision)', tone: 'neutral' };
-  if (body / range > 0.6) return { label: bull ? 'Strong bull candle' : 'Strong bear candle', tone: bull ? 'bull' : 'bear' };
-  return { label: bull ? 'Bullish close' : 'Bearish close', tone: bull ? 'bull' : 'bear' };
-}
-
-function findLevels(candles, entry, atr) {
-  const n = candles.length;
-  const start = Math.max(0, n - 360);
-  const wing = 3;
-  const highs = [], lows = [];
-  for (let i = start + wing; i < n - wing; i++) {
-    let isHigh = true, isLow = true;
-    for (let j = i - wing; j <= i + wing; j++) {
-      if (j === i) continue;
-      if (candles[j].high >= candles[i].high) isHigh = false;
-      if (candles[j].low <= candles[i].low) isLow = false;
-    }
-    if (isHigh) highs.push(candles[i].high);
-    if (isLow) lows.push(candles[i].low);
-  }
-  const tol = Math.max(atr * 0.25, entry * 1e-6);
-  function cluster(levels) {
-    const sorted = levels.slice().sort((a, b) => a - b);
-    const out = [];
-    for (const level of sorted) {
-      const last = out[out.length - 1];
-      if (last && Math.abs(level - last.price) <= tol) {
-        last.price = (last.price * last.count + level) / (last.count + 1);
-        last.count += 1;
+      const savedStats = saved.stats && typeof saved.stats === 'object' ? saved.stats : null;
+      const today = localDateKey();
+      if (savedStats && (Number.isFinite(Number(savedStats.wins)) || Number.isFinite(Number(savedStats.losses)))) {
+        const wins = Math.max(0, Math.round(Number(savedStats.wins) || 0));
+        const losses = Math.max(0, Math.round(Number(savedStats.losses) || 0));
+        base.stats = {
+          total: wins + losses,
+          wins: wins,
+          losses: losses,
+          today: savedStats.day === today ? Math.max(0, Math.round(Number(savedStats.today) || 0)) : 0,
+          day: today
+        };
       } else {
-        out.push({ price: level, count: 1 });
+        const wins = base.history.filter(row => row.result === 'WIN').length;
+        const losses = base.history.filter(row => row.result === 'LOSS').length;
+        base.stats = {
+          total: wins + losses,
+          wins: wins,
+          losses: losses,
+          today: base.history.filter(row => localDateKey(row.resolvedAt) === today).length,
+          day: today
+        };
+      }
+      base.pair = typeof saved.pair === 'string' && PAIR_MAP[saved.pair] ? saved.pair : 'EURUSD';
+      return base;
+    }
+
+    function saveState() {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          settings: state.settings,
+          pair: chartPair,
+          history: state.history,
+          active: state.active,
+          stats: state.stats
+        }));
+      } catch (error) {
+        // Storage can be full or blocked. The dashboard still works for this session.
       }
     }
-    return out;
-  }
-  const resistances = cluster(highs).filter(l => l.price > entry + tol).sort((a, b) => a.price - b.price);
-  const supports = cluster(lows).filter(l => l.price < entry - tol).sort((a, b) => b.price - a.price);
-  return { resistances: resistances, supports: supports };
-}
 
-// Score every indicator from real candle values. Each indicator votes bull, bear or neutral.
-function evaluateSetup(pair, candles) {
-  if (!Array.isArray(candles) || candles.length < 60) return null;
-  const n = candles.length;
-  const closes = candles.map(c => c.close);
-  const last = candles[n - 1];
-  const entry = last.close;
-  const ema9Arr = emaSeries(closes, 9), ema21Arr = emaSeries(closes, 21), ema50Arr = emaSeries(closes, 50);
-  const ema9 = lastValue(ema9Arr), ema21 = lastValue(ema21Arr), ema50 = lastValue(ema50Arr);
-  const rsi = lastValue(rsiSeries(closes, 14));
-  const macd = macdCalc(closes, 12, 26, 9);
-  const macdHist = lastValue(macd.hist);
-  const bb = bollingerCalc(closes, 20, 2);
-  const bU = lastValue(bb.upper), bM = lastValue(bb.mid), bL = lastValue(bb.lower);
-  const atr = lastValue(atrCalc(candles, 14));
-  if ([ema9, ema21, ema50, rsi, macdHist, bU, bM, bL, atr].some(v => v == null) || atr <= 0) return null;
-
-  const chips = [];
-  const weights = [];
-  function add(name, value, tone, weight) {
-    chips.push({ name: name, value: value, tone: tone });
-    weights.push(tone === 'bull' ? weight : tone === 'bear' ? -weight : 0);
-  }
-
-  const levels = findLevels(candles, entry, atr);
-  const nearestRes = levels.resistances[0] || null;
-  const nearestSup = levels.supports[0] || null;
-  const nearZone = atr * 0.45;
-  if (nearestSup && entry - nearestSup.price <= nearZone) add('S/R Line', 'Support bounce', 'bull', 1.0);
-  else if (nearestRes && nearestRes.price - entry <= nearZone) add('S/R Line', 'Resistance rejection', 'bear', 1.0);
-  else if (!nearestRes) add('S/R Line', 'Above resistance', 'bull', 1.0);
-  else if (!nearestSup) add('S/R Line', 'Below support', 'bear', 1.0);
-  else add('S/R Line', 'Between levels', 'neutral', 1.0);
-
-  const pattern = detectPattern(candles);
-  add('Candle Pattern', pattern.label, pattern.tone, 0.8);
-
-  if (ema9 > ema21 && ema21 > ema50) add('Main Trend', 'Up', 'bull', 1.2);
-  else if (ema9 < ema21 && ema21 < ema50) add('Main Trend', 'Down', 'bear', 1.2);
-  else if (ema9 > ema21 && entry > ema50) add('Main Trend', 'Up', 'bull', 1.2);
-  else if (ema9 < ema21 && entry < ema50) add('Main Trend', 'Down', 'bear', 1.2);
-  else add('Main Trend', 'Range', 'neutral', 1.2);
-
-  const rsiTone = rsi > 55 ? 'bull' : rsi < 45 ? 'bear' : 'neutral';
-  add('RSI', rsi.toFixed(1), rsiTone, 1.0);
-
-  if (ema9 > ema21) add('EMA 9/21', crossWithin(ema9Arr, ema21Arr, 3) ? 'Bullish cross' : 'Bullish alignment', 'bull', 1.2);
-  else if (ema9 < ema21) add('EMA 9/21', crossWithin(ema9Arr, ema21Arr, 3) ? 'Bearish cross' : 'Bearish alignment', 'bear', 1.2);
-  else add('EMA 9/21', 'Flat', 'neutral', 1.2);
-
-  if (Math.abs(macdHist) < atr * 0.01) add('MACD', 'Flat', 'neutral', 1.0);
-  else if (macdHist > 0) add('MACD', 'Positive', 'bull', 1.0);
-  else add('MACD', 'Negative', 'bear', 1.0);
-
-  const bandwidth = (bU - bL) / bM;
-  let bandSum = 0, bandCount = 0;
-  for (let i = Math.max(0, n - 60); i < n; i++) {
-    if (bb.mid[i] != null && bb.upper[i] != null && bb.lower[i] != null && bb.mid[i] > 0) {
-      bandSum += (bb.upper[i] - bb.lower[i]) / bb.mid[i];
-      bandCount += 1;
+    function ensureToday() {
+      const today = localDateKey();
+      if (state.stats.day !== today) {
+        state.stats.day = today;
+        state.stats.today = 0;
+      }
     }
-  }
-  const avgBandwidth = bandCount > 0 ? bandSum / bandCount : bandwidth;
-  if (entry > bU) add('Bollinger', 'Upper breakout', 'bull', 0.8);
-  else if (entry < bL) add('Bollinger', 'Lower breakdown', 'bear', 0.8);
-  else if (bandwidth < avgBandwidth * 0.6) add('Bollinger', 'Squeeze', 'neutral', 0.8);
-  else if (entry > bM + (bU - bM) * 0.3) add('Bollinger', 'Above mid-band', 'bull', 0.8);
-  else if (entry < bM - (bM - bL) * 0.3) add('Bollinger', 'Below mid-band', 'bear', 0.8);
-  else add('Bollinger', 'Mid-band', 'neutral', 0.8);
 
-  const lookback = Math.min(10, n - 1);
-  const roc = closes[n - 1] - closes[n - 1 - lookback];
-  const rocAtr = roc / atr;
-  if (rocAtr > 0.35) add('Momentum', 'Strong up', 'bull', 1.0);
-  else if (rocAtr < -0.35) add('Momentum', 'Strong down', 'bear', 1.0);
-  else if (Math.abs(rocAtr) < 0.12) add('Momentum', 'Flat', 'neutral', 1.0);
-  else if (roc > 0) add('Momentum', 'Mild up', 'bull', 1.0);
-  else add('Momentum', 'Mild down', 'bear', 1.0);
-
-  const totalWeight = weights.reduce((sum, w) => sum + Math.abs(w), 0);
-  const signed = weights.reduce((sum, w) => sum + w, 0);
-  const confidence = clamp(Math.round(50 + 50 * signed / Math.max(totalWeight, 0.0001)), 0, 100);
-  const direction = signed > 0 ? 'CALL' : signed < 0 ? 'PUT' : null;
-
-  return {
-    pair: pair,
-    entry: entry,
-    atr: atr,
-    rsi: rsi,
-    confidence: confidence,
-    direction: direction,
-    indicators: chips,
-    levels: levels
-  };
-}
-
-function chooseLines(pair, entry, direction, resistances, supports, atr) {
-  const config = PAIR_MAP[pair];
-  const side = direction === 'CALL' ? 'R' : 'S';
-  const minGap = Math.max(config.pip * 0.5, atr * 0.05);
-  const pool = direction === 'CALL'
-    ? resistances.filter(l => l.price > entry + minGap).map(l => ({ price: l.price }))
-    : supports.filter(l => l.price < entry - minGap).map(l => ({ price: l.price }));
-  const prices = pool.slice(0, 2).map(l => l.price);
-  const step = Math.max(atr * 0.35, config.pip * 1.5);
-  let k = 1;
-  while (prices.length < 2 && k < 20) {
-    const fallback = direction === 'CALL' ? entry + step * k : entry - step * k;
-    if (!prices.some(p => Math.abs(p - fallback) < minGap)) prices.push(fallback);
-    k += 1;
-  }
-  prices.sort((a, b) => direction === 'CALL' ? a - b : b - a);
-  return prices.slice(0, 2).map(price => ({
-    side: side,
-    price: price,
-    touches: 0,
-    touchFractions: [0.16, 0.38, 0.60]
-  }));
-}
-
-function buildReason(pair, setup, lines) {
-  const chip = (name) => setup.indicators.find(item => item.name === name) || { value: '' };
-  const lineLabel = lines[0].side + ' ' + formatPrice(pair, lines[0].price);
-  return pair + ' ' + setup.direction + ' setup. Main Trend ' + String(chip('Main Trend').value).toLowerCase() +
-    ', EMA 9/21 ' + String(chip('EMA 9/21').value).toLowerCase() +
-    ', RSI ' + chip('RSI').value +
-    ', MACD ' + String(chip('MACD').value).toLowerCase() +
-    ', price near ' + lineLabel + '. Agreement ' + setup.confidence + '%.';
-}
-
-function buildWaitInfo(pair, setup, threshold) {
-  const reason = !setup.direction
-    ? pair + ': indicators are split (' + setup.confidence + '% agreement). Need ' + threshold + '% to trade. Waiting for the next candle.'
-    : pair + ': ' + setup.direction + ' setup is only ' + setup.confidence + '% aligned. Need ' + threshold + '% to trade. Waiting for the next candle.';
-  return {
-    pair: pair,
-    confidence: setup.confidence,
-    direction: setup.direction,
-    indicators: setup.indicators,
-    reason: reason
-  };
-}
-
-/* ================================================================
-   6. SIGNAL ENGINE (uses only the selected pair and real readings)
-   ================================================================ */
-function clearNextTimer() {
-  if (nextTimer !== null) {
-    window.clearTimeout(nextTimer);
-    nextTimer = null;
-  }
-}
-
-function scheduleNextSignal(delayMs) {
-  clearNextTimer();
-  const delay = Number.isFinite(delayMs) ? delayMs : NEXT_SIGNAL_DELAY;
-  nextTimer = window.setTimeout(() => {
-    nextTimer = null;
-    if (state.active) return;
-    if (!state.settings.autoGenerate) return;
-    createNewSignal();
-  }, delay);
-}
-
-// Start a new signal. Safe to call from the timer or the manual button.
-async function createNewSignal() {
-  if (state.active) return;
-  clearNextTimer();
-  const requestId = ++generationInFlight;
-  const pair = chartPair;
-  const config = PAIR_MAP[pair];
-  if (!config) return;
-
-  state.result = null;
-  state.wait = null;
-  state.status = { kind: feedState.status === 'error' ? 'retrying' : 'loading' };
-  updateFeedLabel();
-  renderLive();
-
-  let data;
-  try {
-    data = await fetchPairData(pair, { force: true });
-  } catch (error) {
-    if (requestId !== generationInFlight || pair !== chartPair) return;
-    feedState.status = 'error';
-    feedState.error = String(error && error.message ? error.message : error);
-    state.status = { kind: 'retrying' };
-    renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal(FETCH_RETRY_DELAY);
-    return;
-  }
-  if (requestId !== generationInFlight || pair !== chartPair) return;
-
-  feedState.status = 'ok';
-  feedState.error = '';
-  updateMarketFromData(pair, data);
-  paintTicker(false);
-  if (pair === chartPair) updateChartPill();
-
-  let setup = null;
-  try {
-    setup = evaluateSetup(pair, data.candles);
-  } catch (error) {
-    setup = null;
-  }
-  if (!setup) {
-    state.status = { kind: 'retrying' };
-    state.wait = {
-      pair: pair,
-      confidence: 0,
-      direction: null,
-      indicators: [],
-      reason: pair + ': not enough 1-minute candles to calculate indicators. Retrying every 5 seconds.'
-    };
-    renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal(FETCH_RETRY_DELAY);
-    return;
-  }
-
-  const threshold = clamp(Math.round(Number(state.settings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
-  if (!setup.direction || setup.confidence < threshold) {
-    state.status = { kind: 'wait' };
-    state.wait = buildWaitInfo(pair, setup, threshold);
-    renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal(WAIT_RETRY_DELAY);
-    return;
-  }
-
-  const now = Date.now();
-  const duration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
-  const lines = chooseLines(pair, setup.entry, setup.direction, setup.levels.resistances, setup.levels.supports, setup.atr);
-  const signal = {
-    id: randomId('sig'),
-    pair: pair,
-    direction: setup.direction,
-    confidence: setup.confidence,
-    duration: duration,
-    createdAt: now,
-    endsAt: now + duration * 1000,
-    entryPrice: setup.entry,
-    lines: lines,
-    indicators: setup.indicators,
-    reason: buildReason(pair, setup, lines)
-  };
-
-  state.result = null;
-  state.wait = null;
-  state.status = { kind: 'live' };
-  state.active = signal;
-  saveState();
-  renderLive();
-  playTone('signal');
-}
-
-// Close the active signal with the real price, update stats, save history.
-async function resolveActiveSignal() {
-  const signal = state.active;
-  if (!signal || resolving) return;
-  resolving = true;
-  state.active = null;
-  try {
-    let exitPrice = market[signal.pair] ? market[signal.pair].price : signal.entryPrice;
-    try {
-      const data = await fetchPairData(signal.pair, { force: true });
-      feedState.status = 'ok';
-      feedState.error = '';
-      updateMarketFromData(signal.pair, data);
-      if (data && Number.isFinite(data.price) && data.price > 0) exitPrice = data.price;
-    } catch (error) {
-      feedState.status = 'error';
-      feedState.error = String(error && error.message ? error.message : error);
-    }
-    const config = PAIR_MAP[signal.pair];
-    const diff = exitPrice - signal.entryPrice;
-    const won = signal.direction === 'CALL' ? diff > 0 : diff < 0;
-    const pips = Number((diff / config.pip * (signal.direction === 'CALL' ? 1 : -1)).toFixed(1));
-    const result = {
-      id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
-      duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt, entryPrice: signal.entryPrice,
-      exitPrice: exitPrice, lines: signal.lines, indicators: signal.indicators, reason: signal.reason,
-      result: won ? 'WIN' : 'LOSS', pips: won && pips < 0 ? Math.abs(pips) : pips, resolvedAt: Date.now()
-    };
-
-    ensureToday();
-    state.stats.total += 1;
-    state.stats.wins += won ? 1 : 0;
-    state.stats.losses += won ? 0 : 1;
-    state.stats.today += 1;
-
-    state.history.unshift({
-      id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
-      result: result.result, pips: result.pips, createdAt: signal.createdAt, resolvedAt: result.resolvedAt
+    /* ================================================================
+       4. MOCK MARKET + TICKER
+       Replace this block with a live price feed when you connect an API.
+       ================================================================ */
+    const market = {};
+    PAIRS.forEach(pair => {
+      market[pair.symbol] = { price: pair.base, open: pair.base, changePct: 0 };
     });
-    if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
 
-    state.result = result;
-    state.status = { kind: 'result' };
-    lastResolvedId = signal.id;
-    resultReceivedAt = Date.now();
-    saveState();
-    renderLive();
-    playTone(won ? 'win' : 'loss');
-    if (state.settings.autoGenerate) scheduleNextSignal(NEXT_SIGNAL_DELAY);
-  } finally {
-    resolving = false;
-  }
-}
-
-// Master clock. Runs 4 times per second and resolves exactly once at endsAt.
-function liveTick() {
-  const signal = state.active;
-  if (!signal) return;
-  const now = Date.now();
-  if (now >= signal.endsAt) {
-    resolveActiveSignal();
-    return;
-  }
-  paintTimer(signal, now);
-}
-
-function paintTimer(signal, now) {
-  const remaining = Math.max(0, signal.endsAt - now);
-  const total = Math.max(1, signal.endsAt - signal.createdAt);
-  const elapsed = clamp(total - remaining, 0, total);
-  const progress = clamp((elapsed / total) * 100, 0, 100);
-  $('signalBoxMain').textContent = 'SIGNAL ACTIVE — ' + formatCountdown(remaining);
-  $('signalProgress').style.width = progress.toFixed(2) + '%';
-  $('progressTrack').setAttribute('aria-valuenow', String(Math.round(progress)));
-}
-
-/* ================================================================
-   7. LIVE FEED LOOP (selected pair every 5s, ticker pairs every 30s)
-   ================================================================ */
-async function feedTick() {
-  const pair = chartPair;
-  try {
-    const data = await fetchPairData(pair, { force: true });
-    if (pair !== chartPair || !data) return;
-    feedState.status = 'ok';
-    feedState.error = '';
-    updateMarketFromData(pair, data);
-    paintTicker(false);
-    if (pair === chartPair) updateChartPill();
-    if (state.active && state.active.pair === pair) {
-      updateTouchesFromCandles(state.active, data.candles);
-      renderLiveCard();
+    function yahooSymbol(sym) {
+      if (sym === 'XAUUSD') return 'GC=F';
+      if (sym === 'XAGUSD') return 'SI=F';
+      return sym + '=X';
     }
-  } catch (error) {
-    if (pair !== chartPair) return;
-    feedState.status = 'error';
-    feedState.error = String(error && error.message ? error.message : error);
-    if (state.active && state.active.pair === pair) {
-      renderLiveCard();
-    } else if (!state.active && !resolving) {
-      state.status = { kind: 'retrying' };
-      state.wait = null;
+
+    async function fetchPrice(pair) {
+      const sym = pair.symbol;
+      if (sym === 'EURUSD' || sym === 'USDJPY') {
+        const tdSym = sym === 'EURUSD' ? 'EUR/USD' : 'USD/JPY';
+        const r = await fetch('https://api.twelvedata.com/price?symbol=' + encodeURIComponent(tdSym) + '&apikey=demo');
+        const j = await r.json();
+        const price = Number(j && j.price);
+        if (!Number.isFinite(price)) throw new Error('bad price');
+        return price;
+      }
+      const ys = yahooSymbol(sym);
+      const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ys) + '?interval=1m&range=1d';
+      const proxies = [
+        'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+        'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url),
+        'https://r.jina.ai/' + url
+      ];
+      let lastErr;
+      for (const pu of proxies) {
+        try {
+          const r = await fetch(pu);
+          const text = await r.text();
+          let j;
+          try { j = JSON.parse(text); }
+          catch (e) {
+            const m = text.match(/\{[\s\S]*\}/);
+            if (m) j = JSON.parse(m[0]);
+            else throw e;
+          }
+          const res = j && j.chart && j.chart.result && j.chart.result[0];
+          const meta = res && res.meta;
+          let price = meta && (meta.regularMarketPrice != null ? meta.regularMarketPrice : meta.previousClose);
+          if (!Number.isFinite(price)) {
+            const q = res && res.indicators && res.indicators.quote && res.indicators.quote[0];
+            const closes = q && q.close;
+            if (closes && closes.length) {
+              for (let i = closes.length - 1; i >= 0; i--) {
+                if (Number.isFinite(closes[i])) { price = closes[i]; break; }
+              }
+            }
+          }
+          if (Number.isFinite(price)) return Number(price);
+          throw new Error('no price');
+        } catch (e) { lastErr = e; }
+      }
+      throw lastErr || new Error('fetch failed');
+    }
+
+    async function refreshMarket() {
+      await Promise.all(PAIRS.map(async (pair) => {
+        try {
+          const p = await fetchPrice(pair);
+          const q = market[pair.symbol];
+          if (q.open === pair.base && q.price === pair.base) q.open = p;
+          q.price = p;
+          q.changePct = q.open ? ((q.price - q.open) / q.open) * 100 : 0;
+        } catch (e) {
+          // keep last known price; do not blank
+        }
+      }));
+      paintTicker(true);
+      updateChartPill();
+    }
+
+    function tickMarket() {
+      refreshMarket();
+    }
+
+    function buildTicker() {
+      const track = $('tickerTrack');
+      track.innerHTML = '';
+      for (let copy = 0; copy < 2; copy++) {
+        const group = document.createElement('div');
+        group.className = 'ticker-group';
+        if (copy === 1) group.setAttribute('aria-hidden', 'true');
+        PAIRS.forEach(pair => {
+          const item = document.createElement('div');
+          item.className = 'ticker-item';
+          item.dataset.pair = pair.symbol;
+          item.innerHTML = '<span class="ticker-symbol">' + pair.symbol + '</span><span class="ticker-price"></span><span class="ticker-change"></span>';
+          group.appendChild(item);
+        });
+        track.appendChild(group);
+      }
+      paintTicker();
+    }
+
+    function paintTicker(animate) {
+      document.querySelectorAll('.ticker-item').forEach(item => {
+        const quote = market[item.dataset.pair];
+        if (!quote) return;
+        const up = quote.changePct >= 0;
+        item.classList.toggle('up', up);
+        item.classList.toggle('down', !up);
+        item.querySelector('.ticker-price').textContent = formatPrice(item.dataset.pair, quote.price);
+        item.querySelector('.ticker-change').textContent = (up ? '▲ +' : '▼ ') + quote.changePct.toFixed(2) + '%';
+        if (animate) {
+          item.classList.remove('flash');
+          void item.offsetWidth;
+          item.classList.add('flash');
+        }
+      });
+    }
+
+    // Price refresh handled by standalone fetch above.
+
+    function updateChartPill() {
+      const quote = market[chartPair];
+      if (!quote) return;
+      const up = quote.changePct >= 0;
+      const pill = $('chartPricePill');
+      pill.classList.toggle('up', up);
+      pill.classList.toggle('down', !up);
+      $('chartPillSymbol').textContent = chartPair;
+      $('chartPillPrice').textContent = formatPrice(chartPair, quote.price);
+      $('chartPillChange').textContent = (up ? '▲ +' : '▼ ') + quote.changePct.toFixed(2) + '%';
+    }
+
+    /* ================================================================
+       5. SIGNAL ENGINE
+       generateSignal() returns the full signal object used by the UI.
+       SWAP THIS FUNCTION with a real engine later:
+         1. Fetch 1-minute candles for the pair from your price API.
+         2. Compute RSI, EMA 9/21, MACD, Bollinger Bands and swing levels.
+         3. Return the same shape: id, pair, direction, confidence,
+            duration, createdAt, endsAt, entryPrice, lines, indicators, reason.
+       The rest of the dashboard does not need to change.
+       ================================================================ */
+    function makeTouchTimes(start) {
+      return [start, start + 0.22, start + 0.44].map(fraction => clamp(fraction + (Math.random() - 0.5) * 0.03, 0.06, 0.90));
+    }
+
+    async function generateSignal() {
+      // The signal always uses the pair selected in the pair dropdown.
+      const pair = chartPair;
+      const config = PAIR_MAP[pair];
+      if (!config) throw new Error('No pair is selected.');
+
+      // Mock direction and confidence (threshold to 90 inclusive).
+      const direction = Math.random() < 0.5 ? 'CALL' : 'PUT';
+      const threshold = clamp(Math.round(Number(state.settings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
+      const confidence = clamp(Math.floor(threshold + Math.random() * (MAX_THRESHOLD + 1 - threshold)), MIN_THRESHOLD, MAX_THRESHOLD);
+      const duration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
+      const now = Date.now();
+      const entryPrice = market[pair].price;
+      const isCall = direction === 'CALL';
+      const sign = isCall ? 1 : -1;
+      const side = isCall ? 'R' : 'S';
+
+      // Two nearby S/R lines above (CALL) or below (PUT) entry.
+      const lines = [
+        { side: side, price: entryPrice + sign * config.pip * 0.8, touches: 0, touchFractions: makeTouchTimes(0.16) },
+        { side: side, price: entryPrice + sign * config.pip * 1.8, touches: 0, touchFractions: makeTouchTimes(0.27) }
+      ];
+
+      // Mock indicator readings. Bullish tones for CALL, bearish for PUT, purple for neutral.
+      const rsi = Number((isCall ? 53 + Math.random() * 10 : 37 + Math.random() * 10).toFixed(1));
+      const bullBear = isCall ? 'bull' : 'bear';
+      const indicators = [
+        { name: 'S/R Line', value: isCall ? 'Bounce' : 'Rejection', tone: bullBear },
+        { name: 'Candle Pattern', value: isCall ? 'Bullish engulfing' : 'Bearish engulfing', tone: bullBear },
+        { name: 'Main Trend', value: isCall ? 'Up' : 'Down', tone: bullBear },
+        { name: 'RSI', value: rsi.toFixed(1), tone: bullBear },
+        { name: 'EMA 9/21', value: isCall ? 'Bullish cross' : 'Bearish cross', tone: bullBear },
+        { name: 'MACD', value: isCall ? 'Positive' : 'Negative', tone: bullBear },
+        { name: 'Bollinger', value: 'Mid-band', tone: 'neutral' },
+        { name: 'Momentum', value: isCall ? 'Strong' : 'Weak', tone: bullBear }
+      ];
+
+      const lineLabel = lines[0].side + ' ' + formatPrice(pair, lines[0].price);
+      const reason = isCall
+        ? pair + ' is a CALL above the ' + lineLabel + ' line, with the main trend up, RSI at ' + rsi.toFixed(1) + ', and a bullish EMA 9/21 cross.'
+        : pair + ' is a PUT below the ' + lineLabel + ' line, with the main trend down, RSI at ' + rsi.toFixed(1) + ', and a bearish EMA 9/21 cross.';
+
+      return {
+        id: randomId('sig'),
+        pair: pair,
+        direction: direction,
+        confidence: confidence,
+        duration: duration,
+        createdAt: now,
+        endsAt: now + duration * 1000,
+        entryPrice: entryPrice,
+        lines: lines,
+        indicators: indicators,
+        reason: reason
+      };
+    }
+
+    function clearNextTimer() {
+      if (nextTimer !== null) {
+        window.clearTimeout(nextTimer);
+        nextTimer = null;
+      }
+    }
+
+    // Start a new signal. Safe to call from the timer or the manual button.
+    async function createNewSignal() {
+      if (state.active) return;
+      clearNextTimer();
+      const requestId = ++generationInFlight;
+      let signal;
+      try {
+        signal = await generateSignal();
+      } catch (error) {
+        showToast('Could not generate a signal. Try again.');
+        return;
+      }
+      if (requestId !== generationInFlight) return; // reset or newer request won
+      if (signal.pair !== chartPair) return; // the selected pair changed while generating
+
+      state.result = null;
+      state.active = signal;
+      saveState();
       renderLive();
-      if (state.settings.autoGenerate && nextTimer === null) scheduleNextSignal(FETCH_RETRY_DELAY);
+      playTone('signal');
     }
-  }
-}
 
-/* ================================================================
-   8. RENDERING
-   ================================================================ */
-function renderLive() {
-  renderLiveCard();
-  renderStats();
-  renderHistory();
-  renderTouch();
-  renderReason();
-  updateFeedLabel();
-}
+    // Close the active signal, update stats, save history, then schedule the next one.
+    function resolveActiveSignal() {
+      const signal = state.active;
+      if (!signal) return;
 
-function renderLiveCard() {
-  const signal = state.active;
-  const result = state.result;
-  const pairEl = $('signalPair'), dirEl = $('signalDirection'), confEl = $('signalConfidence');
-  const box = $('signalBox'), boxMain = $('signalBoxMain'), boxSub = $('signalBoxSub');
-  const actions = $('signalBoxActions'), manual = $('manualSignalBtn');
-  const progress = $('signalProgress'), track = $('progressTrack');
+      state.active = null;
+      const won = Math.random() < DEMO_WIN_RATE;
+      const pips = Number((won ? 0.8 + Math.random() * 2.2 : -(0.6 + Math.random() * 1.8)).toFixed(1));
+      const result = {
+        id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
+        duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt, entryPrice: signal.entryPrice,
+        lines: signal.lines, indicators: signal.indicators, reason: signal.reason,
+        result: won ? 'WIN' : 'LOSS', pips: pips, resolvedAt: Date.now()
+      };
 
-  if (signal) {
-    pairEl.textContent = signal.pair;
-    dirEl.hidden = false;
-    dirEl.className = 'dir-badge ' + (signal.direction === 'CALL' ? 'call' : 'put');
-    dirEl.textContent = signal.direction + (signal.direction === 'CALL' ? ' ▲' : ' ▼');
-    confEl.hidden = false;
-    confEl.textContent = signal.confidence + '% confidence';
-    box.className = 'signal-box is-live';
-    if (feedState.status === 'error') {
-      $('resultAt').textContent = 'Retrying...';
-      boxSub.textContent = 'Live feed lost. Retrying every 5 seconds. Entry ' + formatPrice(signal.pair, signal.entryPrice);
-    } else {
-      $('resultAt').textContent = 'Result at ' + formatTime(signal.endsAt);
-      boxSub.textContent = 'Entry ' + formatPrice(signal.pair, signal.entryPrice) + ' · ' + signal.duration + ' second expiry';
+      ensureToday();
+      state.stats.total += 1;
+      state.stats.wins += won ? 1 : 0;
+      state.stats.losses += won ? 0 : 1;
+      state.stats.today += 1;
+
+      state.history.unshift({
+        id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
+        result: result.result, pips: pips, createdAt: signal.createdAt, resolvedAt: result.resolvedAt
+      });
+      if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
+
+      state.result = result;
+      lastResolvedId = signal.id;
+      resultReceivedAt = Date.now();
+      saveState();
+      renderLive();
+      playTone(won ? 'win' : 'loss');
+
+      if (state.settings.autoGenerate) scheduleNextSignal();
     }
-    $('entryPrice').textContent = formatPrice(signal.pair, signal.entryPrice);
-    $('expiryDuration').textContent = signal.duration + 's';
-    actions.hidden = true;
-    paintTimer(signal, Date.now());
-    updateFeedLabel();
-    return;
-  }
 
-  if (result) {
-    pairEl.textContent = result.pair;
-    dirEl.hidden = false;
-    dirEl.className = 'dir-badge ' + (result.direction === 'CALL' ? 'call' : 'put');
-    dirEl.textContent = result.direction + (result.direction === 'CALL' ? ' ▲' : ' ▼');
-    confEl.hidden = false;
-    confEl.textContent = result.confidence + '% confidence';
-    $('resultAt').textContent = 'Result at ' + formatTime(result.endsAt);
-    box.className = 'signal-box ' + (result.result === 'WIN' ? 'is-win' : 'is-loss');
-    const pipsText = (result.pips > 0 ? '+' : '') + result.pips.toFixed(1);
-    boxMain.textContent = result.result + ' — ' + pipsText + ' PIPS';
-    boxSub.textContent = result.pair + ' ' + result.direction + ' · closed at ' + formatTime(result.resolvedAt);
-    $('entryPrice').textContent = formatPrice(result.pair, result.entryPrice);
-    $('expiryDuration').textContent = result.duration + 's';
-    progress.style.width = '100%';
-    track.setAttribute('aria-valuenow', '100');
-    actions.hidden = false;
-    manual.textContent = 'Generate Next Signal';
-    updateFeedLabel();
-    return;
-  }
+    function scheduleNextSignal() {
+      clearNextTimer();
+      nextTimer = window.setTimeout(() => {
+        nextTimer = null;
+        if (state.active) return;
+        if (state.settings.autoGenerate) createNewSignal();
+      }, NEXT_SIGNAL_DELAY);
+    }
 
-  // No live signal and no result yet: loading, retrying, WAIT, or paused.
-  const status = state.status || { kind: state.settings.autoGenerate ? 'loading' : 'paused' };
-  const autoOn = state.settings.autoGenerate;
-  const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
-  pairEl.textContent = waiting ? waiting.pair : chartPair;
-  dirEl.hidden = true;
-  confEl.hidden = true;
-  box.className = 'signal-box is-idle';
-  progress.style.width = '0%';
-  track.setAttribute('aria-valuenow', '0');
-  $('entryPrice').textContent = '—';
-  $('expiryDuration').textContent = state.settings.duration + 's';
-  actions.hidden = false;
+    // Master clock. Runs 4 times per second and resolves exactly once at endsAt.
+    function liveTick() {
+      const signal = state.active;
+      if (!signal) return;
+      const now = Date.now();
+      if (now >= signal.endsAt) {
+        resolveActiveSignal();
+        return;
+      }
+      paintTimer(signal, now);
+    }
 
-  if (status.kind === 'retrying') {
-    $('resultAt').textContent = 'Retrying in 5s…';
-    boxMain.textContent = 'Retrying...';
-    boxSub.textContent = 'Live data is not available. Trying again every 5 seconds.';
-    manual.textContent = 'Retry Now';
-  } else if (status.kind === 'wait' && waiting) {
-    $('resultAt').textContent = 'Checking again soon…';
-    boxMain.textContent = 'WAIT — NO CLEAR SETUP';
-    boxSub.textContent = waiting.pair + ' · ' + waiting.confidence + '% agreement · need ' + state.settings.threshold + '%';
-    manual.textContent = 'Check Now';
-  } else if (!autoOn) {
-    $('resultAt').textContent = 'Auto signals paused';
-    boxMain.textContent = 'AUTO SIGNALS PAUSED';
-    boxSub.textContent = 'Turn on auto-generate in Settings, or start a signal below.';
-    manual.textContent = 'Generate Signal';
-  } else {
-    $('resultAt').textContent = 'Loading…';
-    boxMain.textContent = 'PREPARING SIGNAL…';
-    boxSub.textContent = 'Fetching live 1-minute candles for ' + chartPair + '.';
-    manual.textContent = 'Generate Signal';
-  }
-  updateFeedLabel();
-}
+    function paintTimer(signal, now) {
+      const remaining = Math.max(0, signal.endsAt - now);
+      const total = Math.max(1, signal.endsAt - signal.createdAt);
+      const elapsed = clamp(total - remaining, 0, total);
+      const progress = clamp((elapsed / total) * 100, 0, 100);
+      $('signalBoxMain').textContent = 'SIGNAL ACTIVE — ' + formatCountdown(remaining);
+      $('signalProgress').style.width = progress.toFixed(2) + '%';
+      $('progressTrack').setAttribute('aria-valuenow', String(Math.round(progress)));
+      advanceTouches(signal, now);
+    }
 
-function renderStats() {
-  ensureToday();
-  const stats = state.stats;
-  const total = stats.wins + stats.losses;
-  const rate = total > 0 ? Math.round((stats.wins / total) * 100) : 0;
-  $('statWinRate').textContent = rate + '%';
-  $('statWinNote').textContent = stats.wins + 'W · ' + stats.losses + 'L';
-  $('statToday').textContent = String(stats.today);
-  $('statTotal').textContent = String(total);
-  $('historyTally').textContent = stats.wins + 'W / ' + stats.losses + 'L';
-}
+    /* ================================================================
+       6. RENDERING
+       ================================================================ */
+    function renderLive() {
+      renderLiveCard();
+      renderStats();
+      renderHistory();
+      renderTouch();
+      renderReason();
+    }
 
-function renderHistory() {
-  const list = $('historyList');
-  const rows = [];
-  // History shows the selected pair only.
-  if (state.active && state.active.pair === chartPair) {
-    rows.push({
-      id: state.active.id, pair: state.active.pair, direction: state.active.direction,
-      createdAt: state.active.createdAt, result: 'LIVE', pips: null, animate: false
-    });
-  }
-  state.history.forEach(row => {
-    if (row.pair === chartPair) rows.push(Object.assign({ animate: row.id === lastResolvedId }, row));
-  });
-  const visible = rows.slice(0, 10);
+    function renderLiveCard() {
+      const signal = state.active;
+      const result = state.result;
+      const pairEl = $('signalPair'), dirEl = $('signalDirection'), confEl = $('signalConfidence');
+      const box = $('signalBox'), boxMain = $('signalBoxMain'), boxSub = $('signalBoxSub');
+      const actions = $('signalBoxActions'), manual = $('manualSignalBtn');
+      const progress = $('signalProgress'), track = $('progressTrack');
 
-  list.innerHTML = visible.map(row => {
-    const isLive = row.result === 'LIVE';
-    return '<div class="history-row' + (isLive ? ' is-live' : '') + (row.animate ? ' is-new' : '') + '" role="listitem">' +
-      '<span class="history-time">' + formatTime(row.createdAt, true) + '</span>' +
-      '<span class="history-main"><span class="history-pair">' + row.pair + '</span>' +
-      '<span class="history-dir ' + (row.direction === 'CALL' ? 'call' : 'put') + '">' + row.direction + (row.direction === 'CALL' ? ' ▲' : ' ▼') + '</span></span>' +
-      '<span class="badge ' + row.result.toLowerCase() + '">' + row.result + '</span>' +
-      '</div>';
-  }).join('');
+      if (signal) {
+        pairEl.textContent = signal.pair;
+        dirEl.hidden = false;
+        dirEl.className = 'dir-badge ' + (signal.direction === 'CALL' ? 'call' : 'put');
+        dirEl.textContent = signal.direction + (signal.direction === 'CALL' ? ' ▲' : ' ▼');
+        confEl.hidden = false;
+        confEl.textContent = signal.confidence + '% confidence';
+        $('resultAt').textContent = 'Result at ' + formatTime(signal.endsAt);
+        box.className = 'signal-box is-live';
+        boxSub.textContent = 'Entry ' + formatPrice(signal.pair, signal.entryPrice) + ' · ' + signal.duration + ' second expiry';
+        $('entryPrice').textContent = formatPrice(signal.pair, signal.entryPrice);
+        $('expiryDuration').textContent = signal.duration + 's';
+        actions.hidden = true;
+        paintTimer(signal, Date.now());
+        return;
+      }
 
-  $('historyEmpty').hidden = visible.length > 0;
-  lastResolvedId = null;
-}
+      if (result) {
+        pairEl.textContent = result.pair;
+        dirEl.hidden = false;
+        dirEl.className = 'dir-badge ' + (result.direction === 'CALL' ? 'call' : 'put');
+        dirEl.textContent = result.direction + (result.direction === 'CALL' ? ' ▲' : ' ▼');
+        confEl.hidden = false;
+        confEl.textContent = result.confidence + '% confidence';
+        $('resultAt').textContent = 'Result at ' + formatTime(result.endsAt);
+        box.className = 'signal-box ' + (result.result === 'WIN' ? 'is-win' : 'is-loss');
+        boxMain.textContent = result.result + ' — ' + (result.pips >= 0 ? '+' : '') + result.pips.toFixed(1) + ' PIPS';
+        boxSub.textContent = result.pair + ' ' + result.direction + ' · closed at ' + formatTime(result.resolvedAt);
+        $('entryPrice').textContent = formatPrice(result.pair, result.entryPrice);
+        $('expiryDuration').textContent = result.duration + 's';
+        progress.style.width = '100%';
+        track.setAttribute('aria-valuenow', '100');
+        actions.hidden = false;
+        manual.textContent = 'Generate Next Signal';
+        return;
+      }
 
-function updateTouchRow(signal, index, count, animate) {
-  const row = $('touchLine' + index);
-  const tag = $('touchTag' + index);
-  const meter = $('touchMeter' + index);
-  const countEl = $('touchCount' + index);
-  if (!row || !signal.lines[index]) return;
-  const line = signal.lines[index];
-  const isResistance = line.side === 'R';
-  row.className = 'touch-line ' + (isResistance ? 'is-r' : 'is-s') + (count > 0 ? ' is-touched' : '');
-  tag.textContent = line.side;
-  $('touchPrice' + index).textContent = formatPrice(signal.pair, line.price);
-  countEl.textContent = count + '/3';
-  Array.from(meter.children).forEach((dot, dotIndex) => dot.classList.toggle('on', dotIndex < count));
-  if (animate) {
-    countEl.classList.remove('pop');
-    void countEl.offsetWidth;
-    countEl.classList.add('pop');
-  }
-}
+      // Standby: only visible when auto-generate is off and no signal exists yet.
+      const autoOn = state.settings.autoGenerate;
+      pairEl.textContent = 'STANDBY';
+      dirEl.hidden = true;
+      confEl.hidden = true;
+      $('resultAt').textContent = autoOn ? 'Starting signal…' : 'Auto signals paused';
+      box.className = 'signal-box is-idle';
+      boxMain.textContent = autoOn ? 'PREPARING SIGNAL…' : 'AUTO SIGNALS PAUSED';
+      boxSub.textContent = autoOn ? 'The next setup is loading.' : 'Turn on auto-generate in Settings, or start a signal below.';
+      $('entryPrice').textContent = '—';
+      $('expiryDuration').textContent = state.settings.duration + 's';
+      progress.style.width = '0%';
+      track.setAttribute('aria-valuenow', '0');
+      actions.hidden = false;
+      manual.textContent = 'Generate Signal';
+    }
 
-function renderTouch() {
-  const signal = state.active || state.result;
-  const pairBadge = $('touchPair');
-  if (!signal) {
-    pairBadge.textContent = '—';
-    [0, 1].forEach(index => {
+    function renderStats() {
+      ensureToday();
+      const stats = state.stats;
+      const total = stats.wins + stats.losses;
+      const rate = total > 0 ? Math.round((stats.wins / total) * 100) : 0;
+      $('statWinRate').textContent = rate + '%';
+      $('statWinNote').textContent = stats.wins + 'W · ' + stats.losses + 'L';
+      $('statToday').textContent = String(stats.today);
+      $('statTotal').textContent = String(total);
+      $('historyTally').textContent = stats.wins + 'W / ' + stats.losses + 'L';
+    }
+
+    function renderHistory() {
+      const list = $('historyList');
+      const rows = [];
+      // History shows the selected pair only.
+      if (state.active && state.active.pair === chartPair) {
+        rows.push({
+          id: state.active.id, pair: state.active.pair, direction: state.active.direction,
+          createdAt: state.active.createdAt, result: 'LIVE', pips: null, animate: false
+        });
+      }
+      state.history.forEach(row => {
+        if (row.pair === chartPair) rows.push(Object.assign({ animate: row.id === lastResolvedId }, row));
+      });
+      const visible = rows.slice(0, 10);
+
+      list.innerHTML = visible.map(row => {
+        const isLive = row.result === 'LIVE';
+        return '<div class="history-row' + (isLive ? ' is-live' : '') + (row.animate ? ' is-new' : '') + '" role="listitem">' +
+          '<span class="history-time">' + formatTime(row.createdAt, true) + '</span>' +
+          '<span class="history-main"><span class="history-pair">' + row.pair + '</span>' +
+          '<span class="history-dir ' + (row.direction === 'CALL' ? 'call' : 'put') + '">' + row.direction + (row.direction === 'CALL' ? ' ▲' : ' ▼') + '</span></span>' +
+          '<span class="badge ' + row.result.toLowerCase() + '">' + row.result + '</span>' +
+          '</div>';
+      }).join('');
+
+      $('historyEmpty').hidden = visible.length > 0;
+      lastResolvedId = null;
+    }
+
+    function updateTouchRow(signal, index, count, animate) {
       const row = $('touchLine' + index);
-      row.className = 'touch-line ' + (index === 0 ? 'is-r' : 'is-s');
-      $('touchTag' + index).textContent = index === 0 ? 'R' : 'S';
-      $('touchPrice' + index).textContent = '—';
-      $('touchCount' + index).textContent = '0/3';
-      Array.from($('touchMeter' + index).children).forEach(dot => dot.classList.remove('on'));
-    });
-    return;
-  }
-  pairBadge.textContent = signal.pair + ' · ' + signal.direction;
-  const isLive = Boolean(state.active);
-  signal.lines.slice(0, 2).forEach((line, index) => {
-    updateTouchRow(signal, index, isLive ? clamp(line.touches, 0, 3) : 3, false);
-  });
-}
-
-// Count real price touches of each S/R line from the 1-minute candles since the signal started.
-function updateTouchesFromCandles(signal, candles) {
-  if (!signal || !Array.isArray(candles)) return;
-  const config = PAIR_MAP[signal.pair];
-  const tolerance = config.pip * 0.05;
-  const startSec = Math.floor(signal.createdAt / 1000) - 1;
-  const recent = candles.filter(c => c.ts >= startSec);
-  let changed = false;
-  signal.lines.forEach(line => {
-    let touchCandles = 0;
-    for (const c of recent) {
-      if (line.side === 'R' ? c.high >= line.price - tolerance : c.low <= line.price + tolerance) touchCandles += 1;
+      const tag = $('touchTag' + index);
+      const meter = $('touchMeter' + index);
+      const countEl = $('touchCount' + index);
+      if (!row || !signal.lines[index]) return;
+      const line = signal.lines[index];
+      const isResistance = line.side === 'R';
+      row.className = 'touch-line ' + (isResistance ? 'is-r' : 'is-s') + (count > 0 ? ' is-touched' : '');
+      tag.textContent = line.side;
+      $('touchPrice' + index).textContent = formatPrice(signal.pair, line.price);
+      countEl.textContent = count + '/3';
+      Array.from(meter.children).forEach((dot, dotIndex) => dot.classList.toggle('on', dotIndex < count));
+      if (animate) {
+        countEl.classList.remove('pop');
+        void countEl.offsetWidth;
+        countEl.classList.add('pop');
+      }
     }
-    const target = clamp(touchCandles, 0, 3);
-    if (target !== line.touches) {
-      line.touches = target;
-      changed = true;
+
+    function renderTouch() {
+      const signal = state.active || state.result;
+      const pairBadge = $('touchPair');
+      if (!signal) {
+        pairBadge.textContent = '—';
+        [0, 1].forEach(index => {
+          const row = $('touchLine' + index);
+          row.className = 'touch-line ' + (index === 0 ? 'is-r' : 'is-s');
+          $('touchTag' + index).textContent = index === 0 ? 'R' : 'S';
+          $('touchPrice' + index).textContent = '—';
+          $('touchCount' + index).textContent = '0/3';
+          Array.from($('touchMeter' + index).children).forEach(dot => dot.classList.remove('on'));
+        });
+        return;
+      }
+      pairBadge.textContent = signal.pair + ' · ' + signal.direction;
+      const isLive = Boolean(state.active);
+      signal.lines.slice(0, 2).forEach((line, index) => {
+        updateTouchRow(signal, index, isLive ? clamp(line.touches, 0, 3) : 3, false);
+      });
     }
-  });
-  if (changed) {
-    saveState();
-    renderTouch();
-  }
-}
 
-function renderReason() {
-  const signal = state.active || state.result;
-  const isLive = Boolean(state.active);
-  const badge = $('reasonStatus');
-  const chips = $('reasonChips');
+    // During a live signal the mock running candle touches each line three times.
+    function advanceTouches(signal, now) {
+      const elapsedSeconds = Math.max(0, (now - signal.createdAt) / 1000);
+      let changed = false;
+      signal.lines.forEach((line, index) => {
+        const target = clamp(line.touchFractions.reduce((count, fraction) => count + (elapsedSeconds >= fraction * signal.duration ? 1 : 0), 0), 0, 3);
+        if (target > line.touches) {
+          line.touches = target;
+          changed = true;
+          updateTouchRow(signal, index, line.touches, true);
+        }
+      });
+      if (changed) saveState();
+    }
 
-  if (!signal) {
-    const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
-    if (waiting) {
-      badge.className = 'badge neutral';
-      badge.textContent = 'WAIT';
-      chips.hidden = true;
-      $('reasonText').textContent = waiting.reason;
-      $('indicatorChips').innerHTML = waiting.indicators.map(item =>
+    function renderReason() {
+      const signal = state.active || state.result;
+      const isLive = Boolean(state.active);
+      const badge = $('reasonStatus');
+      const chips = $('reasonChips');
+
+      if (!signal) {
+        badge.className = 'badge neutral';
+        badge.textContent = 'WAITING';
+        chips.hidden = true;
+        $('reasonText').textContent = 'Waiting for the next high-confidence setup.';
+        $('indicatorChips').innerHTML = '';
+        return;
+      }
+
+      chips.hidden = false;
+      const dir = $('reasonDirection');
+      dir.className = 'reason-chip dir ' + (signal.direction === 'CALL' ? 'call' : 'put');
+      dir.textContent = signal.direction + (signal.direction === 'CALL' ? ' ▲' : ' ▼');
+      $('reasonConfidence').textContent = signal.confidence + '% confidence';
+      $('reasonTime').textContent = formatTime(signal.createdAt);
+
+      if (isLive) {
+        badge.className = 'badge live';
+        badge.textContent = 'LIVE';
+      } else {
+        badge.className = 'badge ' + (signal.result === 'WIN' ? 'win' : 'loss');
+        badge.textContent = signal.result;
+      }
+
+      $('reasonText').textContent = signal.reason || 'Price action, momentum and trend filters align for this setup.';
+      $('indicatorChips').innerHTML = signal.indicators.map(item =>
         '<span class="ind-chip ' + item.tone + '"><span class="ind-name">' + item.name + '</span><span class="ind-val">' + item.value + '</span></span>'
       ).join('');
-      return;
     }
-    badge.className = 'badge neutral';
-    badge.textContent = 'WAITING';
-    chips.hidden = true;
-    $('reasonText').textContent = feedState.status === 'error'
-      ? 'Live data is not available. Retrying every 5 seconds.'
-      : 'Waiting for the next high-confidence setup.';
-    $('indicatorChips').innerHTML = '';
-    return;
-  }
 
-  chips.hidden = false;
-  const dir = $('reasonDirection');
-  dir.className = 'reason-chip dir ' + (signal.direction === 'CALL' ? 'call' : 'put');
-  dir.textContent = signal.direction + (signal.direction === 'CALL' ? ' ▲' : ' ▼');
-  $('reasonConfidence').textContent = signal.confidence + '% confidence';
-  $('reasonTime').textContent = formatTime(signal.createdAt);
+    /* ================================================================
+       7. SOUND (generated in the browser, no audio files)
+       Browsers block audio until the first tap or click. Audio alerts
+       therefore start after the first user action on the page.
+       ================================================================ */
+    let audioCtx = null;
+    let audioUnlocked = false;
 
-  if (isLive) {
-    badge.className = 'badge live';
-    badge.textContent = 'LIVE';
-  } else {
-    badge.className = 'badge ' + (signal.result === 'WIN' ? 'win' : 'loss');
-    badge.textContent = signal.result;
-  }
-
-  $('reasonText').textContent = signal.reason || 'Price action, momentum and trend filters align for this setup.';
-  $('indicatorChips').innerHTML = signal.indicators.map(item =>
-    '<span class="ind-chip ' + item.tone + '"><span class="ind-name">' + item.name + '</span><span class="ind-val">' + item.value + '</span></span>'
-  ).join('');
-}
-
-/* ================================================================
-   9. SOUND (generated in the browser, no audio files)
-   Browsers block audio until the first tap or click. Audio alerts
-   therefore start after the first user action on the page.
-   ================================================================ */
-let audioCtx = null;
-let audioUnlocked = false;
-
-function unlockAudio() {
-  audioUnlocked = true;
-  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-}
-['pointerdown', 'keydown', 'touchstart'].forEach(type => {
-  window.addEventListener(type, unlockAudio, { once: true, passive: true });
-});
-
-function playTone(kind) {
-  if (!state.settings.sound || !audioUnlocked) return;
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return;
-  try {
-    if (!audioCtx) audioCtx = new Ctx();
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    const patterns = {
-      signal: [[620, 0, 0.09]],
-      win: [[620, 0, 0.10], [880, 0.11, 0.16]],
-      loss: [[310, 0, 0.11], [210, 0.12, 0.18]]
-    };
-    const notes = patterns[kind] || patterns.signal;
-    const start = audioCtx.currentTime + 0.01;
-    notes.forEach(note => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = kind === 'loss' ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(note[0], start + note[1]);
-      gain.gain.setValueAtTime(0.0001, start + note[1]);
-      gain.gain.exponentialRampToValueAtTime(kind === 'loss' ? 0.045 : 0.055, start + note[1] + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + note[1] + note[2]);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(start + note[1]);
-      osc.stop(start + note[1] + note[2] + 0.02);
+    function unlockAudio() {
+      audioUnlocked = true;
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    }
+    ['pointerdown', 'keydown', 'touchstart'].forEach(type => {
+      window.addEventListener(type, unlockAudio, { once: true, passive: true });
     });
-  } catch (error) {
-    // Audio is optional. The dashboard keeps working without it.
-  }
-}
 
-/* ================================================================
-   10. TABS, CHART, INDICATOR CARDS, SETTINGS
-   ================================================================ */
-let currentTab = 'live';
-const TAB_NAMES = ['live', 'chart', 'indicators', 'settings'];
-
-function switchTab(name) {
-  if (!TAB_NAMES.includes(name)) return;
-  currentTab = name;
-  document.querySelectorAll('.tab').forEach(button => {
-    const active = button.dataset.tab === name;
-    button.classList.toggle('is-active', active);
-    button.setAttribute('aria-selected', active ? 'true' : 'false');
-    button.tabIndex = active ? 0 : -1;
-  });
-  document.querySelectorAll('.tab-panel').forEach(panel => {
-    panel.hidden = panel.id !== 'panel-' + name;
-  });
-  if (name === 'chart') {
-    updateChartPill();
-    if (!chartReady) renderChart(chartPair);
-  }
-}
-
-// ---- TradingView chart (only external file: tv.js) ----
-let chartReady = false;
-let chartRequest = 0;
-let chartWidget = null;
-let tvScriptPromise = null;
-
-function buildChartSelect() {
-  const select = $('chartPair');
-  PAIRS.forEach(pair => {
-    const option = document.createElement('option');
-    option.value = pair.symbol;
-    option.textContent = pair.symbol + ' · ' + pair.label;
-    select.appendChild(option);
-  });
-  select.value = chartPair;
-}
-
-function loadTvScript() {
-  if (window.TradingView && typeof window.TradingView.widget === 'function') return Promise.resolve();
-  if (tvScriptPromise) return tvScriptPromise;
-  tvScriptPromise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = 'https://s3.tradingview.com/tv.js';
-    script.async = true;
-    script.dataset.tvLoader = 'true';
-    script.onload = () => {
-      if (window.TradingView && typeof window.TradingView.widget === 'function') resolve();
-      else reject(new Error('TradingView is unavailable.'));
-    };
-    script.onerror = () => reject(new Error('TradingView tv.js did not load.'));
-    document.head.appendChild(script);
-  });
-  return tvScriptPromise;
-}
-
-async function renderChart(pair) {
-  const token = ++chartRequest;
-  chartReady = false;
-  $('chartMessage').hidden = true;
-  $('chartLoading').hidden = false;
-
-  try {
-    await loadTvScript();
-  } catch (error) {
-    if (token !== chartRequest) return;
-    tvScriptPromise = null;
-    const failed = document.querySelector('script[data-tv-loader="true"]');
-    if (failed) failed.remove();
-    $('chartLoading').hidden = true;
-    $('chartMessage').hidden = false;
-    return;
-  }
-  if (token !== chartRequest) return;
-
-  const host = $('tv-chart');
-  host.innerHTML = '';
-  try {
-    chartWidget = new window.TradingView.widget({
-      container_id: 'tv-chart',
-      autosize: true,
-      symbol: PAIR_MAP[pair].tv,
-      interval: '1',
-      timezone: 'Etc/UTC',
-      theme: 'dark',
-      style: '1',
-      locale: 'en',
-      toolbar_bg: '#120a2a',
-      enable_publishing: false,
-      allow_symbol_change: false,
-      hide_side_toolbar: true,
-      withdateranges: true,
-      details: false,
-      hotlist: false,
-      calendar: false,
-      save_image: false,
-      studies: ['RSI@tv-basicstudies', 'MAExp@tv-basicstudies', 'BB@tv-basicstudies']
-    });
-    chartReady = true;
-  } catch (error) {
-    $('chartMessage').hidden = false;
-  } finally {
-    if (token === chartRequest) $('chartLoading').hidden = true;
-  }
-}
-
-function buildIndicatorCards() {
-  $('indicatorGrid').innerHTML = INDICATORS.map(item =>
-    '<article class="card indicator-card" style="--c1:' + item.accent + ';--c2:' + item.accent2 + '">' +
-      '<span class="indicator-icon" style="background:' + item.iconBg + ';color:' + item.iconColor + '">' + item.icon + '</span>' +
-      '<h3>' + item.title + '</h3>' +
-      '<p>' + item.short + '</p>' +
-      '<span class="indicator-line" aria-hidden="true"></span>' +
-      '<button class="btn btn-ghost" type="button" data-indicator="' + item.id + '" aria-label="View details for ' + item.title + '">View Details <span aria-hidden="true">→</span></button>' +
-    '</article>'
-  ).join('');
-}
-
-function openIndicatorModal(id) {
-  const item = INDICATORS.find(entry => entry.id === id);
-  if (!item) return;
-  const icon = $('infoIcon');
-  icon.innerHTML = item.icon;
-  icon.style.background = item.iconBg;
-  icon.style.color = item.iconColor;
-  $('infoTitle').textContent = item.title;
-  $('infoSummary').textContent = item.short;
-  $('infoDetail').textContent = item.detail;
-  $('infoPoints').innerHTML = item.points.map(point => '<li>' + point + '</li>').join('');
-  if (!$('infoDialog').open) $('infoDialog').showModal();
-}
-
-function syncSettingsUI() {
-  $('soundToggle').checked = state.settings.sound;
-  $('autoToggle').checked = state.settings.autoGenerate;
-  $('durationInput').value = state.settings.duration;
-  $('thresholdInput').value = state.settings.threshold;
-}
-
-function resetStats() {
-  clearNextTimer();
-  generationInFlight += 1; // cancel any signal that is still being generated
-  state.active = null;
-  state.result = null;
-  state.wait = null;
-  state.status = { kind: state.settings.autoGenerate ? 'loading' : 'paused' };
-  state.history = [];
-  lastResolvedId = null;
-  state.stats = { total: 0, wins: 0, losses: 0, today: 0, day: localDateKey() };
-  saveState();
-  renderLive();
-  showToast('Stats reset.');
-  if (state.settings.autoGenerate) createNewSignal();
-}
-
-/* ================================================================
-   11. EVENT WIRING + STARTUP
-   ================================================================ */
-function bindEvents() {
-  // Header brand returns to the Live Signals tab and the top of the page.
-  $('brandHome').addEventListener('click', () => {
-    switchTab('live');
-    window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-  });
-
-  // Tabs: click + arrow key support.
-  const tabButtons = Array.from(document.querySelectorAll('.tab'));
-  tabButtons.forEach(button => {
-    button.addEventListener('click', () => switchTab(button.dataset.tab));
-  });
-  document.querySelector('.tabs').addEventListener('keydown', event => {
-    const index = TAB_NAMES.indexOf(currentTab);
-    let next = null;
-    if (event.key === 'ArrowRight') next = (index + 1) % TAB_NAMES.length;
-    else if (event.key === 'ArrowLeft') next = (index - 1 + TAB_NAMES.length) % TAB_NAMES.length;
-    else if (event.key === 'Home') next = 0;
-    else if (event.key === 'End') next = TAB_NAMES.length - 1;
-    if (next === null) return;
-    event.preventDefault();
-    switchTab(TAB_NAMES[next]);
-    const nextButton = document.getElementById('tab-' + TAB_NAMES[next]);
-    if (nextButton) nextButton.focus();
-  });
-
-  // Manual generate / next signal button.
-  $('manualSignalBtn').addEventListener('click', () => {
-    if (!state.active) createNewSignal();
-  });
-
-  // Chart controls. The selected pair is also the signal pair.
-  $('chartPair').addEventListener('change', event => {
-    setSelectedPair(event.target.value);
-    updateChartPill();
-    if (currentTab === 'chart') renderChart(chartPair);
-  });
-  $('chartRetryBtn').addEventListener('click', () => renderChart(chartPair));
-
-  // Indicator cards open the details modal.
-  $('indicatorGrid').addEventListener('click', event => {
-    const button = event.target.closest('[data-indicator]');
-    if (button) openIndicatorModal(button.dataset.indicator);
-  });
-
-  // Dialog closing: buttons, backdrop click, Escape is native.
-  document.querySelectorAll('[data-close-dialog]').forEach(button => {
-    button.addEventListener('click', () => {
-      const dialog = $(button.dataset.closeDialog);
-      if (dialog && dialog.open) dialog.close();
-    });
-  });
-  ['infoDialog', 'resetDialog'].forEach(id => {
-    const dialog = $(id);
-    dialog.addEventListener('click', event => {
-      if (event.target === dialog) dialog.close();
-    });
-  });
-
-  // Settings.
-  $('soundToggle').addEventListener('change', event => {
-    state.settings.sound = event.target.checked;
-    saveState();
-    if (state.settings.sound) playTone('signal');
-  });
-
-  $('autoToggle').addEventListener('change', event => {
-    state.settings.autoGenerate = event.target.checked;
-    saveState();
-    if (state.settings.autoGenerate) {
-      if (!state.active) createNewSignal();
-    } else {
-      clearNextTimer();
-      if (!state.active && !state.result) {
-        state.status = { kind: 'paused' };
-        renderLive();
+    function playTone(kind) {
+      if (!state.settings.sound || !audioUnlocked) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      try {
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const patterns = {
+          signal: [[620, 0, 0.09]],
+          win: [[620, 0, 0.10], [880, 0.11, 0.16]],
+          loss: [[310, 0, 0.11], [210, 0.12, 0.18]]
+        };
+        const notes = patterns[kind] || patterns.signal;
+        const start = audioCtx.currentTime + 0.01;
+        notes.forEach(note => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = kind === 'loss' ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(note[0], start + note[1]);
+          gain.gain.setValueAtTime(0.0001, start + note[1]);
+          gain.gain.exponentialRampToValueAtTime(kind === 'loss' ? 0.045 : 0.055, start + note[1] + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + note[1] + note[2]);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start + note[1]);
+          osc.stop(start + note[1] + note[2] + 0.02);
+        });
+      } catch (error) {
+        // Audio is optional. The dashboard keeps working without it.
       }
     }
-  });
 
-  $('durationInput').addEventListener('change', event => {
-    let value = Math.round(Number(event.target.value));
-    if (!Number.isFinite(value)) value = state.settings.duration;
-    value = clamp(value, MIN_DURATION, MAX_DURATION);
-    state.settings.duration = value;
-    event.target.value = value;
-    saveState();
-    if (!state.active) renderLiveCard();
-  });
+    /* ================================================================
+       8. TABS, CHART, INDICATOR CARDS, SETTINGS
+       ================================================================ */
+    let currentTab = 'live';
+    const TAB_NAMES = ['live', 'chart', 'indicators', 'settings'];
 
-  $('thresholdInput').addEventListener('change', event => {
-    let value = Math.round(Number(event.target.value));
-    if (!Number.isFinite(value)) value = state.settings.threshold;
-    value = clamp(value, MIN_THRESHOLD, MAX_THRESHOLD);
-    state.settings.threshold = value;
-    event.target.value = value;
-    saveState();
-  });
-
-  $('resetStatsBtn').addEventListener('click', () => {
-    if (!$('resetDialog').open) $('resetDialog').showModal();
-  });
-  $('cancelResetBtn').addEventListener('click', () => $('resetDialog').close());
-  $('confirmResetBtn').addEventListener('click', () => {
-    $('resetDialog').close();
-    resetStats();
-  });
-
-  // When the tab becomes visible again, catch up the countdown immediately.
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) {
-      liveTick();
-      feedTick();
+    function switchTab(name) {
+      if (!TAB_NAMES.includes(name)) return;
+      currentTab = name;
+      document.querySelectorAll('.tab').forEach(button => {
+        const active = button.dataset.tab === name;
+        button.classList.toggle('is-active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+        button.tabIndex = active ? 0 : -1;
+      });
+      document.querySelectorAll('.tab-panel').forEach(panel => {
+        panel.hidden = panel.id !== 'panel-' + name;
+      });
+      if (name === 'chart') {
+        updateChartPill();
+        if (!chartReady) renderChart(chartPair);
+      }
     }
-  });
-}
 
-// Change the selected pair. The old signal is dropped and a new signal
-// starts for the new pair only. No other pair is used.
-function setSelectedPair(pair) {
-  if (!PAIR_MAP[pair] || pair === chartPair) return;
-  chartPair = pair;
-  clearNextTimer();
-  generationInFlight += 1; // cancel any signal that is still being generated
-  state.active = null;
-  state.result = null;
-  state.wait = null;
-  state.status = { kind: state.settings.autoGenerate ? 'loading' : 'paused' };
-  feedState = { status: 'loading', error: '' };
-  lastResolvedId = null;
-  saveState();
-  renderLive();
-  if (state.settings.autoGenerate) createNewSignal();
-}
+    // ---- TradingView chart (only external file: tv.js) ----
+    let chartReady = false;
+    let chartRequest = 0;
+    let chartWidget = null;
+    let tvScriptPromise = null;
 
-function init() {
-  state = loadState();
-  chartPair = PAIR_MAP[state.pair] ? state.pair : 'EURUSD';
-  state.result = null;
-  state.wait = null;
-  state.status = { kind: state.settings.autoGenerate ? 'loading' : 'paused' };
+    function buildChartSelect() {
+      const select = $('chartPair');
+      PAIRS.forEach(pair => {
+        const option = document.createElement('option');
+        option.value = pair.symbol;
+        option.textContent = pair.symbol + ' · ' + pair.label;
+        select.appendChild(option);
+      });
+      select.value = chartPair;
+    }
 
-  // A saved signal can only belong to the selected pair. Otherwise reset it.
-  if (state.active && state.active.pair !== chartPair) {
-    state.active = null;
-    saveState();
-  }
+    function loadTvScript() {
+      if (window.TradingView && typeof window.TradingView.widget === 'function') return Promise.resolve();
+      if (tvScriptPromise) return tvScriptPromise;
+      tvScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://s3.tradingview.com/tv.js';
+        script.async = true;
+        script.dataset.tvLoader = 'true';
+        script.onload = () => {
+          if (window.TradingView && typeof window.TradingView.widget === 'function') resolve();
+          else reject(new Error('TradingView is unavailable.'));
+        };
+        script.onerror = () => reject(new Error('TradingView tv.js did not load.'));
+        document.head.appendChild(script);
+      });
+      return tvScriptPromise;
+    }
 
-  buildTicker();
-  buildChartSelect();
-  buildIndicatorCards();
-  syncSettingsUI();
-  renderLive();
-  updateChartPill();
-  updateFeedLabel();
+    async function renderChart(pair) {
+      const token = ++chartRequest;
+      chartReady = false;
+      $('chartMessage').hidden = true;
+      $('chartLoading').hidden = false;
 
-  bindEvents();
+      try {
+        await loadTvScript();
+      } catch (error) {
+        if (token !== chartRequest) return;
+        tvScriptPromise = null;
+        const failed = document.querySelector('script[data-tv-loader="true"]');
+        if (failed) failed.remove();
+        $('chartLoading').hidden = true;
+        $('chartMessage').hidden = false;
+        return;
+      }
+      if (token !== chartRequest) return;
 
-  // Master clocks: signal countdown, live feed refresh and ticker refresh.
-  window.setInterval(liveTick, 250);
-  window.setInterval(feedTick, TICKER_REFRESH);
-  window.setInterval(refreshTickerAll, TICKER_ALL_REFRESH);
-  liveTick();
+      const host = $('tv-chart');
+      host.innerHTML = '';
+      try {
+        chartWidget = new window.TradingView.widget({
+          container_id: 'tv-chart',
+          autosize: true,
+          symbol: PAIR_MAP[pair].tv,
+          interval: '1',
+          timezone: 'Etc/UTC',
+          theme: 'dark',
+          style: '1',
+          locale: 'en',
+          toolbar_bg: '#120a2a',
+          enable_publishing: false,
+          allow_symbol_change: false,
+          hide_side_toolbar: true,
+          withdateranges: true,
+          details: false,
+          hotlist: false,
+          calendar: false,
+          save_image: false,
+          studies: ['RSI@tv-basicstudies', 'MAExp@tv-basicstudies', 'BB@tv-basicstudies']
+        });
+        chartReady = true;
+      } catch (error) {
+        $('chartMessage').hidden = false;
+      } finally {
+        if (token === chartRequest) $('chartLoading').hidden = true;
+      }
+    }
 
-  // Resume a saved signal. Otherwise start one if auto-generate is on.
-  if (!state.active) {
-    if (state.settings.autoGenerate) createNewSignal();
-  } else if (state.active.endsAt <= Date.now()) {
-    liveTick();
-  }
-  refreshTickerAll();
-}
+    function buildIndicatorCards() {
+      $('indicatorGrid').innerHTML = INDICATORS.map(item =>
+        '<article class="card indicator-card" style="--c1:' + item.accent + ';--c2:' + item.accent2 + '">' +
+          '<span class="indicator-icon" style="background:' + item.iconBg + ';color:' + item.iconColor + '">' + item.icon + '</span>' +
+          '<h3>' + item.title + '</h3>' +
+          '<p>' + item.short + '</p>' +
+          '<span class="indicator-line" aria-hidden="true"></span>' +
+          '<button class="btn btn-ghost" type="button" data-indicator="' + item.id + '" aria-label="View details for ' + item.title + '">View Details <span aria-hidden="true">→</span></button>' +
+        '</article>'
+      ).join('');
+    }
 
-init();
+    function openIndicatorModal(id) {
+      const item = INDICATORS.find(entry => entry.id === id);
+      if (!item) return;
+      const icon = $('infoIcon');
+      icon.innerHTML = item.icon;
+      icon.style.background = item.iconBg;
+      icon.style.color = item.iconColor;
+      $('infoTitle').textContent = item.title;
+      $('infoSummary').textContent = item.short;
+      $('infoDetail').textContent = item.detail;
+      $('infoPoints').innerHTML = item.points.map(point => '<li>' + point + '</li>').join('');
+      if (!$('infoDialog').open) $('infoDialog').showModal();
+    }
 
+    function syncSettingsUI() {
+      $('soundToggle').checked = state.settings.sound;
+      $('autoToggle').checked = state.settings.autoGenerate;
+      $('durationInput').value = state.settings.duration;
+      $('thresholdInput').value = state.settings.threshold;
+    }
+
+    function resetStats() {
+      clearNextTimer();
+      generationInFlight += 1; // cancel any signal that is still being generated
+      state.active = null;
+      state.result = null;
+      state.history = [];
+      lastResolvedId = null;
+      state.stats = { total: 0, wins: 0, losses: 0, today: 0, day: localDateKey() };
+      saveState();
+      renderLive();
+      showToast('Stats reset.');
+      if (state.settings.autoGenerate) createNewSignal();
+    }
+
+    /* ================================================================
+       9. EVENT WIRING + STARTUP
+       ================================================================ */
+    function bindEvents() {
+      // Header brand returns to the Live Signals tab and the top of the page.
+      $('brandHome').addEventListener('click', () => {
+        switchTab('live');
+        window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+      });
+
+      // Tabs: click + arrow key support.
+      const tabButtons = Array.from(document.querySelectorAll('.tab'));
+      tabButtons.forEach(button => {
+        button.addEventListener('click', () => switchTab(button.dataset.tab));
+      });
+      document.querySelector('.tabs').addEventListener('keydown', event => {
+        const index = TAB_NAMES.indexOf(currentTab);
+        let next = null;
+        if (event.key === 'ArrowRight') next = (index + 1) % TAB_NAMES.length;
+        else if (event.key === 'ArrowLeft') next = (index - 1 + TAB_NAMES.length) % TAB_NAMES.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = TAB_NAMES.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        switchTab(TAB_NAMES[next]);
+        const nextButton = document.getElementById('tab-' + TAB_NAMES[next]);
+        if (nextButton) nextButton.focus();
+      });
+
+      // Manual generate / next signal button.
+      $('manualSignalBtn').addEventListener('click', () => {
+        if (!state.active) createNewSignal();
+      });
+
+      // Chart controls. The selected pair is also the signal pair.
+      $('chartPair').addEventListener('change', event => {
+        setSelectedPair(event.target.value);
+        updateChartPill();
+        if (currentTab === 'chart') renderChart(chartPair);
+      });
+      $('chartRetryBtn').addEventListener('click', () => renderChart(chartPair));
+
+      // Indicator cards open the details modal.
+      $('indicatorGrid').addEventListener('click', event => {
+        const button = event.target.closest('[data-indicator]');
+        if (button) openIndicatorModal(button.dataset.indicator);
+      });
+
+      // Dialog closing: buttons, backdrop click, Escape is native.
+      document.querySelectorAll('[data-close-dialog]').forEach(button => {
+        button.addEventListener('click', () => {
+          const dialog = $(button.dataset.closeDialog);
+          if (dialog && dialog.open) dialog.close();
+        });
+      });
+      ['infoDialog', 'resetDialog'].forEach(id => {
+        const dialog = $(id);
+        dialog.addEventListener('click', event => {
+          if (event.target === dialog) dialog.close();
+        });
+      });
+
+      // Settings.
+      $('soundToggle').addEventListener('change', event => {
+        state.settings.sound = event.target.checked;
+        saveState();
+        if (state.settings.sound) playTone('signal');
+      });
+
+      $('autoToggle').addEventListener('change', event => {
+        state.settings.autoGenerate = event.target.checked;
+        saveState();
+        if (state.settings.autoGenerate) {
+          if (!state.active) createNewSignal();
+        } else {
+          clearNextTimer();
+        }
+      });
+
+      $('durationInput').addEventListener('change', event => {
+        let value = Math.round(Number(event.target.value));
+        if (!Number.isFinite(value)) value = state.settings.duration;
+        value = clamp(value, MIN_DURATION, MAX_DURATION);
+        state.settings.duration = value;
+        event.target.value = value;
+        saveState();
+        if (!state.active) renderLiveCard();
+      });
+
+      $('thresholdInput').addEventListener('change', event => {
+        let value = Math.round(Number(event.target.value));
+        if (!Number.isFinite(value)) value = state.settings.threshold;
+        value = clamp(value, MIN_THRESHOLD, MAX_THRESHOLD);
+        state.settings.threshold = value;
+        event.target.value = value;
+        saveState();
+      });
+
+      $('resetStatsBtn').addEventListener('click', () => {
+        if (!$('resetDialog').open) $('resetDialog').showModal();
+      });
+      $('cancelResetBtn').addEventListener('click', () => $('resetDialog').close());
+      $('confirmResetBtn').addEventListener('click', () => {
+        $('resetDialog').close();
+        resetStats();
+      });
+
+      // When the tab becomes visible again, catch up the countdown immediately.
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) liveTick();
+      });
+    }
+
+    // Change the selected pair. The old signal is dropped and a new signal
+    // starts for the new pair only. No other pair is used.
+    function setSelectedPair(pair) {
+      if (!PAIR_MAP[pair] || pair === chartPair) return;
+      chartPair = pair;
+      clearNextTimer();
+      generationInFlight += 1; // cancel any signal that is still being generated
+      state.active = null;
+      state.result = null;
+      lastResolvedId = null;
+      saveState();
+      renderLive();
+      if (state.settings.autoGenerate) createNewSignal();
+    }
+
+    function init() {
+      state = loadState();
+      chartPair = PAIR_MAP[state.pair] ? state.pair : 'EURUSD';
+      state.result = null;
+
+      // A saved signal can only belong to the selected pair. Otherwise reset it.
+      if (state.active && state.active.pair !== chartPair) {
+        state.active = null;
+        saveState();
+      }
+
+      buildTicker();
+      buildChartSelect();
+      refreshMarket();
+      buildIndicatorCards();
+      syncSettingsUI();
+      renderLive();
+      updateChartPill();
+
+      bindEvents();
+
+      // Master clocks: signal countdown and mock market updates.
+      window.setInterval(liveTick, 250);
+      window.setInterval(tickMarket, TICKER_REFRESH);
+      liveTick();
+
+      // Resume a saved signal. Otherwise start one if auto-generate is on.
+      if (!state.active) {
+        if (state.settings.autoGenerate) createNewSignal();
+      }
+    }
+
+    init();
   </script>
-
+</body>
 </html>
