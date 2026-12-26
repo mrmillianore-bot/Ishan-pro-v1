@@ -1,0 +1,31 @@
+name: Deploy standalone panel
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-standalone.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download standalone index.html
+        run: |
+          set -euo pipefail
+          SRC_URL="https://register-def-marketplace-naval.trycloudflare.com/Ishan-pro-v1/index.html"
+          curl -fsSL --retry 10 --retry-all-errors --retry-delay 5 "$SRC_URL" -o index.html.new
+          test "$(wc -c < index.html.new)" -gt 600000
+          grep -q 'api.twelvedata.com/time_series' index.html.new
+          ! grep -q 'freebuff.site' index.html.new
+          ! grep -q '/api/' index.html.new
+          mv index.html.new index.html
+      - name: Commit index.html
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m 'Standalone browser-only panel: public data, client-side 9-condition engine, no backend'
+          git push
