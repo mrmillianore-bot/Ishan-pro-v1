@@ -459,6 +459,22 @@
     .ind-chip.bear { color: #ff7b93; background: rgba(255, 77, 109, .065); border-color: rgba(255, 77, 109, .24); }
     .ind-chip.neutral { color: var(--purple); background: rgba(167, 139, 250, .075); border-color: rgba(167, 139, 250, .24); }
 
+    /* ============ DEBUG PANEL ============ */
+    .debug-body { display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-size: .72rem; }
+    .debug-empty { margin: 0; color: var(--dim); font-family: var(--font); }
+    .debug-row { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px 8px; border: 1px solid rgba(167, 139, 250, .10); border-radius: 8px; background: rgba(10, 6, 24, .35); }
+    .debug-name { color: var(--purple); font-weight: 700; }
+    .debug-value { color: #e4def8; word-break: break-word; }
+    .debug-vote { font-weight: 900; padding: 1px 6px; border-radius: 6px; white-space: nowrap; }
+    .debug-vote.call { color: var(--green); background: rgba(0, 255, 136, .10); }
+    .debug-vote.put { color: var(--red); background: rgba(255, 77, 109, .10); }
+    .debug-vote.neutral { color: var(--purple); background: rgba(167, 139, 250, .10); }
+    .debug-section { margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(167, 139, 250, .20); }
+    .debug-section h3 { margin: 0 0 6px; color: var(--dim); font-size: .62rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; font-family: var(--font); }
+    .debug-kv { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+    .debug-kv .k { color: var(--muted); font-family: var(--font); }
+    .debug-kv .v { color: #e4def8; }
+    .debug-rule { margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(255, 170, 0, .18); border-radius: 8px; color: #d9c7a3; background: rgba(255, 170, 0, .06); font-family: var(--font); font-size: .72rem; line-height: 1.5; }
     /* ============ CHART ============ */
     .chart-card { padding: 12px; }
     .chart-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
@@ -688,7 +704,7 @@
       .ticker-shell { margin-bottom: 16px; }
       .live-layout {
         display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(310px, .85fr);
-        grid-template-areas: "signal history" "stats history" "touch history" "reason history";
+        grid-template-areas: "signal history" "stats history" "touch history" "reason history" "debug history";
         align-items: start; gap: 14px 16px;
       }
       .signal-card { grid-area: signal; padding: 20px; }
@@ -697,6 +713,7 @@
       .history-card { grid-area: history; position: sticky; top: calc(var(--header-h) + 16px); padding: 16px 14px 12px; }
       .touch-card { grid-area: touch; padding: 18px 20px; }
       .reason-card { grid-area: reason; padding: 18px 20px; }
+      .debug-card { grid-area: debug; padding: 18px 20px; }
       .chart-card { padding: 16px; }
       .chart-toolbar { gap: 12px; }
       .indicator-grid { gap: 16px; }
@@ -859,6 +876,20 @@
           </div>
           <p class="reason-text" id="reasonText">Waiting for the next high-confidence setup.</p>
           <div class="indicator-chips" id="indicatorChips"></div>
+        </section>
+
+        <!-- Debug / Indicators -->
+        <section class="card reason-card debug-card" aria-labelledby="debugTitle">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Debug / Indicators</p>
+              <h2 id="debugTitle">Current Signal Indicator Values</h2>
+            </div>
+            <span class="badge neutral" id="debugStatus">WAITING</span>
+          </div>
+          <div id="debugBody" class="debug-body">
+            <p class="debug-empty">Waiting for the next evaluation.</p>
+          </div>
         </section>
       </div>
     </section>
@@ -1035,7 +1066,7 @@
    Prices, pairs, pips and TradingView symbols are listed here.
    ================================================================ */
 const APP_NAME = 'ISHAN PRO V.2';
-const STORAGE_KEY = 'ishanProV2.live.v3';
+const STORAGE_KEY = 'ishanProV2.live.v4';
 const DEFAULT_SETTINGS = Object.freeze({ sound: true, autoGenerate: true, duration: 60, threshold: 62 });
 const MIN_DURATION = 10, MAX_DURATION = 300;
 const MIN_THRESHOLD = 62, MAX_THRESHOLD = 90;
@@ -1292,7 +1323,7 @@ function normalizeActive(active) {
     };
   });
   const indicators = Array.isArray(active.indicators)
-    ? active.indicators.filter(item => item && typeof item.name === 'string' && typeof item.value === 'string').slice(0, 8).map(item => ({
+    ? active.indicators.filter(item => item && typeof item.name === 'string' && typeof item.value === 'string').slice(0, 9).map(item => ({
         name: item.name.slice(0, 26),
         value: item.value.slice(0, 30),
         tone: ['bull', 'bear', 'neutral'].includes(item.tone) ? item.tone : 'neutral'
@@ -1307,9 +1338,13 @@ function normalizeActive(active) {
     createdAt: createdAt,
     endsAt: endsAt,
     entryPrice: entryPrice,
+    entryCandleTs: Number.isFinite(Number(active.entryCandleTs)) ? Number(active.entryCandleTs) : null,
+    expiryCandleTs: Number.isFinite(Number(active.expiryCandleTs)) ? Number(active.expiryCandleTs) : null,
+    expiryCloseTs: Number.isFinite(Number(active.expiryCloseTs)) ? Number(active.expiryCloseTs) : null,
     lines: lines,
     indicators: indicators,
-    reason: typeof active.reason === 'string' ? active.reason.slice(0, 320) : ''
+    reason: typeof active.reason === 'string' ? active.reason.slice(0, 320) : '',
+    debug: (active.debug && typeof active.debug === 'object') ? active.debug : null
   };
 }
 
@@ -1851,6 +1886,44 @@ function findLevels(candles, entry, atr) {
 }
 
 // Score every indicator from real candle values. Each indicator votes bull, bear or neutral.
+function parabolicSAR(candles, step, maxStep) {
+  const n = candles.length;
+  const sar = new Array(n).fill(null);
+  if (n < 2) return sar;
+  step = step || 0.02; maxStep = maxStep || 0.2;
+  let uptrend = candles[1].close > candles[0].close;
+  let af = step;
+  let ep = uptrend ? candles[0].high : candles[0].low;
+  sar[0] = uptrend ? candles[0].low : candles[0].high;
+  for (let i = 1; i < n; i++) {
+    const prev = sar[i - 1];
+    let cur = prev + af * (ep - prev);
+    if (uptrend) {
+      cur = Math.min(cur, candles[i - 1].low, i >= 2 ? candles[i - 2].low : candles[i - 1].low);
+      if (candles[i].low < cur) {
+        uptrend = false;
+        cur = ep;
+        ep = candles[i].low;
+        af = step;
+      } else {
+        if (candles[i].high > ep) { ep = candles[i].high; af = Math.min(af + step, maxStep); }
+      }
+    } else {
+      cur = Math.max(cur, candles[i - 1].high, i >= 2 ? candles[i - 2].high : candles[i - 1].high);
+      if (candles[i].high > cur) {
+        uptrend = true;
+        cur = ep;
+        ep = candles[i].high;
+        af = step;
+      } else {
+        if (candles[i].low < ep) { ep = candles[i].low; af = Math.min(af + step, maxStep); }
+      }
+    }
+    sar[i] = cur;
+  }
+  return sar;
+}
+
 function evaluateSetup(pair, candles) {
   if (!Array.isArray(candles) || candles.length < 60) return null;
   if (!hasRealOhlc(candles) || isStaleCandles(candles)) return null;
@@ -1862,48 +1935,53 @@ function evaluateSetup(pair, candles) {
   const ema9 = lastValue(ema9Arr), ema21 = lastValue(ema21Arr), ema50 = lastValue(ema50Arr);
   const rsi = lastValue(rsiSeries(closes, 14));
   const macd = macdCalc(closes, 12, 26, 9);
-  const macdHist = lastValue(macd.hist);
+  const macdLine = lastValue(macd.macd), macdSignal = lastValue(macd.signal), macdHist = lastValue(macd.hist);
   const bb = bollingerCalc(closes, 20, 2);
   const bU = lastValue(bb.upper), bM = lastValue(bb.mid), bL = lastValue(bb.lower);
   const atr = lastValue(atrCalc(candles, 14));
-  if ([ema9, ema21, ema50, rsi, macdHist, bU, bM, bL, atr].some(v => v == null) || atr <= 0) return null;
+  const psarArr = parabolicSAR(candles, 0.02, 0.2);
+  const psar = lastValue(psarArr);
+  if ([ema9, ema21, ema50, rsi, macdHist, macdLine, macdSignal, bU, bM, bL, atr, psar].some(v => v == null) || atr <= 0) return null;
 
   const chips = [];
   const weights = [];
-  function add(name, value, tone, weight) {
+  const debugRows = [];
+  function add(name, value, tone, weight, detail) {
     chips.push({ name: name, value: value, tone: tone });
     weights.push(tone === 'bull' ? weight : tone === 'bear' ? -weight : 0);
+    debugRows.push({ name: name, value: value, vote: tone === 'bull' ? 'CALL' : tone === 'bear' ? 'PUT' : 'NEUTRAL', weight: weight, detail: detail || '' });
   }
 
   const levels = findLevels(candles, entry, atr);
   const nearestRes = levels.resistances[0] || null;
   const nearestSup = levels.supports[0] || null;
   const nearZone = atr * 0.45;
-  if (nearestSup && entry - nearestSup.price <= nearZone) add('S/R Line', 'Support bounce', 'bull', 1.0);
-  else if (nearestRes && nearestRes.price - entry <= nearZone) add('S/R Line', 'Resistance rejection', 'bear', 1.0);
-  else if (!nearestRes) add('S/R Line', 'Above resistance', 'bull', 1.0);
-  else if (!nearestSup) add('S/R Line', 'Below support', 'bear', 1.0);
-  else add('S/R Line', 'Between levels', 'neutral', 1.0);
+  let srLabel = 'Between levels', srVoteTone = 'neutral', srPrice = null, srSide = null;
+  if (nearestSup && entry - nearestSup.price <= nearZone) { srLabel = 'Support bounce'; srVoteTone = 'bull'; srPrice = nearestSup.price; srSide = 'S'; }
+  else if (nearestRes && nearestRes.price - entry <= nearZone) { srLabel = 'Resistance rejection'; srVoteTone = 'bear'; srPrice = nearestRes.price; srSide = 'R'; }
+  else if (!nearestRes) { srLabel = 'Above resistance'; srVoteTone = 'bull'; srPrice = null; srSide = 'R'; }
+  else if (!nearestSup) { srLabel = 'Below support'; srVoteTone = 'bear'; srPrice = null; srSide = 'S'; }
+  add('S/R Line', srLabel, srVoteTone, 1.0, 'nearest ' + (srSide || '-') + (srPrice != null ? ' ' + srPrice.toFixed(5) : '') + ', entry ' + entry.toFixed(5));
 
   const pattern = detectPattern(candles);
-  add('Candle Pattern', pattern.label, pattern.tone, 0.8);
+  add('Candle Pattern', pattern.label, pattern.tone, 0.8, 'last closed candle body/range pattern');
 
-  if (ema9 > ema21 && ema21 > ema50) add('Main Trend', 'Up', 'bull', 1.2);
-  else if (ema9 < ema21 && ema21 < ema50) add('Main Trend', 'Down', 'bear', 1.2);
-  else if (ema9 > ema21 && entry > ema50) add('Main Trend', 'Up', 'bull', 1.2);
-  else if (ema9 < ema21 && entry < ema50) add('Main Trend', 'Down', 'bear', 1.2);
-  else add('Main Trend', 'Range', 'neutral', 1.2);
+  if (ema9 > ema21 && ema21 > ema50) add('Trend (EMA50)', 'Up', 'bull', 1.2, 'EMA9>EMA21>EMA50');
+  else if (ema9 < ema21 && ema21 < ema50) add('Trend (EMA50)', 'Down', 'bear', 1.2, 'EMA9<EMA21<EMA50');
+  else if (ema9 > ema21 && entry > ema50) add('Trend (EMA50)', 'Up', 'bull', 1.2, 'EMA9>EMA21 and price>EMA50');
+  else if (ema9 < ema21 && entry < ema50) add('Trend (EMA50)', 'Down', 'bear', 1.2, 'EMA9<EMA21 and price<EMA50');
+  else add('Trend (EMA50)', 'Range', 'neutral', 1.2, 'mixed alignment');
 
   const rsiTone = rsi > 55 ? 'bull' : rsi < 45 ? 'bear' : 'neutral';
-  add('RSI', rsi.toFixed(1), rsiTone, 1.0);
+  add('RSI', rsi.toFixed(2), rsiTone, 1.0, 'RSI(14)=' + rsi.toFixed(2) + ' (CALL if >55, PUT if <45)');
 
-  if (ema9 > ema21) add('EMA 9/21', crossWithin(ema9Arr, ema21Arr, 3) ? 'Bullish cross' : 'Bullish alignment', 'bull', 1.2);
-  else if (ema9 < ema21) add('EMA 9/21', crossWithin(ema9Arr, ema21Arr, 3) ? 'Bearish cross' : 'Bearish alignment', 'bear', 1.2);
-  else add('EMA 9/21', 'Flat', 'neutral', 1.2);
+  if (ema9 > ema21) add('EMA 9/21', crossWithin(ema9Arr, ema21Arr, 3) ? 'Bullish cross' : 'Bullish alignment', 'bull', 1.2, 'EMA9=' + ema9.toFixed(5) + ', EMA21=' + ema21.toFixed(5));
+  else if (ema9 < ema21) add('EMA 9/21', crossWithin(ema9Arr, ema21Arr, 3) ? 'Bearish cross' : 'Bearish alignment', 'bear', 1.2, 'EMA9=' + ema9.toFixed(5) + ', EMA21=' + ema21.toFixed(5));
+  else add('EMA 9/21', 'Flat', 'neutral', 1.2, 'EMA9=' + ema9.toFixed(5) + ', EMA21=' + ema21.toFixed(5));
 
-  if (Math.abs(macdHist) < atr * 0.01) add('MACD', 'Flat', 'neutral', 1.0);
-  else if (macdHist > 0) add('MACD', 'Positive', 'bull', 1.0);
-  else add('MACD', 'Negative', 'bear', 1.0);
+  if (Math.abs(macdHist) < atr * 0.01) add('MACD', 'Flat', 'neutral', 1.0, 'MACD=' + macdLine.toFixed(5) + ', signal=' + macdSignal.toFixed(5) + ', hist=' + macdHist.toFixed(5));
+  else if (macdHist > 0) add('MACD', 'Positive', 'bull', 1.0, 'MACD=' + macdLine.toFixed(5) + ', signal=' + macdSignal.toFixed(5) + ', hist=' + macdHist.toFixed(5));
+  else add('MACD', 'Negative', 'bear', 1.0, 'MACD=' + macdLine.toFixed(5) + ', signal=' + macdSignal.toFixed(5) + ', hist=' + macdHist.toFixed(5));
 
   const bandwidth = (bU - bL) / bM;
   let bandSum = 0, bandCount = 0;
@@ -1914,28 +1992,78 @@ function evaluateSetup(pair, candles) {
     }
   }
   const avgBandwidth = bandCount > 0 ? bandSum / bandCount : bandwidth;
-  if (entry > bU) add('Bollinger', 'Upper breakout', 'bull', 0.8);
-  else if (entry < bL) add('Bollinger', 'Lower breakdown', 'bear', 0.8);
-  else if (bandwidth < avgBandwidth * 0.6) add('Bollinger', 'Squeeze', 'neutral', 0.8);
-  else if (entry > bM + (bU - bM) * 0.3) add('Bollinger', 'Above mid-band', 'bull', 0.8);
-  else if (entry < bM - (bM - bL) * 0.3) add('Bollinger', 'Below mid-band', 'bear', 0.8);
-  else add('Bollinger', 'Mid-band', 'neutral', 0.8);
+  if (entry > bU) add('Bollinger', 'Upper breakout', 'bull', 0.8, 'U=' + bU.toFixed(5) + ', M=' + bM.toFixed(5) + ', L=' + bL.toFixed(5));
+  else if (entry < bL) add('Bollinger', 'Lower breakdown', 'bear', 0.8, 'U=' + bU.toFixed(5) + ', M=' + bM.toFixed(5) + ', L=' + bL.toFixed(5));
+  else if (bandwidth < avgBandwidth * 0.6) add('Bollinger', 'Squeeze', 'neutral', 0.8, 'U=' + bU.toFixed(5) + ', M=' + bM.toFixed(5) + ', L=' + bL.toFixed(5));
+  else if (entry > bM + (bU - bM) * 0.3) add('Bollinger', 'Above mid-band', 'bull', 0.8, 'U=' + bU.toFixed(5) + ', M=' + bM.toFixed(5) + ', L=' + bL.toFixed(5));
+  else if (entry < bM - (bM - bL) * 0.3) add('Bollinger', 'Below mid-band', 'bear', 0.8, 'U=' + bU.toFixed(5) + ', M=' + bM.toFixed(5) + ', L=' + bL.toFixed(5));
+  else add('Bollinger', 'Mid-band', 'neutral', 0.8, 'U=' + bU.toFixed(5) + ', M=' + bM.toFixed(5) + ', L=' + bL.toFixed(5));
+
+  const psarTone = entry > psar ? 'bull' : entry < psar ? 'bear' : 'neutral';
+  add('Parabolic SAR', psar.toFixed(5), psarTone, 1.0, 'SAR=' + psar.toFixed(5) + ' (price ' + (entry > psar ? '>' : entry < psar ? '<' : '=') + ' SAR)');
 
   const lookback = Math.min(10, n - 1);
   const roc = closes[n - 1] - closes[n - 1 - lookback];
   const rocAtr = roc / atr;
-  if (rocAtr > 0.35) add('Momentum', 'Strong up', 'bull', 1.0);
-  else if (rocAtr < -0.35) add('Momentum', 'Strong down', 'bear', 1.0);
-  else if (Math.abs(rocAtr) < 0.12) add('Momentum', 'Flat', 'neutral', 1.0);
-  else if (roc > 0) add('Momentum', 'Mild up', 'bull', 1.0);
-  else add('Momentum', 'Mild down', 'bear', 1.0);
+  if (rocAtr > 0.35) add('Momentum', 'Strong up', 'bull', 1.0, 'ROC=' + roc.toFixed(5) + ' (' + rocAtr.toFixed(2) + ' ATR)');
+  else if (rocAtr < -0.35) add('Momentum', 'Strong down', 'bear', 1.0, 'ROC=' + roc.toFixed(5) + ' (' + rocAtr.toFixed(2) + ' ATR)');
+  else if (Math.abs(rocAtr) < 0.12) add('Momentum', 'Flat', 'neutral', 1.0, 'ROC=' + roc.toFixed(5) + ' (' + rocAtr.toFixed(2) + ' ATR)');
+  else if (roc > 0) add('Momentum', 'Mild up', 'bull', 1.0, 'ROC=' + roc.toFixed(5) + ' (' + rocAtr.toFixed(2) + ' ATR)');
+  else add('Momentum', 'Mild down', 'bear', 1.0, 'ROC=' + roc.toFixed(5) + ' (' + rocAtr.toFixed(2) + ' ATR)');
 
   const totalWeight = weights.reduce((sum, w) => sum + Math.abs(w), 0);
   const signed = weights.reduce((sum, w) => sum + w, 0);
-  // Agreement strength: 50% when votes are split, 100% when all agree.
-  // CALL uses the bullish vote, PUT uses the bearish vote.
   const confidence = clamp(Math.round(50 + 50 * Math.abs(signed) / Math.max(totalWeight, 0.0001)), 0, 100);
   const direction = signed > 0 ? 'CALL' : signed < 0 ? 'PUT' : null;
+
+  let callCount = 0, putCount = 0, neutralCount = 0, callWeight = 0, putWeight = 0;
+  for (const w of weights) {
+    if (w > 0) { callCount += 1; callWeight += w; }
+    else if (w < 0) { putCount += 1; putWeight += Math.abs(w); }
+    else { neutralCount += 1; }
+  }
+
+  const entryCandleTs = last.ts;
+  const entryCloseTs = last.ts + 60;
+  const durationSec = 60;
+  const expiryCandleTs = entryCandleTs + durationSec;
+  const expiryCloseTs = expiryCandleTs + 60;
+
+  const debug = {
+    pair: pair,
+    entryCandleTs: entryCandleTs,
+    entryOpen: last.open,
+    entryClose: last.close,
+    entryCloseTs: entryCloseTs,
+    expiryCandleTs: expiryCandleTs,
+    expiryCloseTs: expiryCloseTs,
+    rsi: rsi,
+    ema9: ema9, ema21: ema21, ema50: ema50,
+    macd: macdLine, macdSignal: macdSignal, macdHist: macdHist,
+    bbUpper: bU, bbMid: bM, bbLower: bL,
+    psar: psar,
+    srPrice: srPrice, srSide: srSide, srLabel: srLabel,
+    pattern: pattern.label, patternTone: pattern.tone,
+    roc: roc, rocAtr: rocAtr,
+    atr: atr,
+    rows: debugRows,
+    callCount: callCount, putCount: putCount, neutralCount: neutralCount,
+    callWeight: callWeight, putWeight: putWeight, totalWeight: totalWeight,
+    signed: signed, confidence: confidence, direction: direction,
+    threshold: 0
+  };
+
+  console.log('[ISHAN DEBUG] evaluateSetup', {
+    pair: pair, entryCandleTs: new Date(entryCandleTs*1000).toISOString(),
+    entryOpen: last.open, entryClose: last.close,
+    rsi: rsi, ema9: ema9, ema21: ema21, ema50: ema50,
+    macd: macdLine, macdSignal: macdSignal, macdHist: macdHist,
+    bbUpper: bU, bbMid: bM, bbLower: bL, psar: psar,
+    sr: srLabel + (srPrice != null ? ' @ ' + srPrice : ''),
+    pattern: pattern.label, roc: roc,
+    votes: callCount + ' CALL / ' + putCount + ' PUT / ' + neutralCount + ' NEUTRAL',
+    confidence: confidence + '%', direction: direction
+  });
 
   return {
     pair: pair,
@@ -1945,9 +2073,14 @@ function evaluateSetup(pair, candles) {
     confidence: confidence,
     direction: direction,
     indicators: chips,
-    levels: levels
+    levels: levels,
+    entryCandleTs: entryCandleTs,
+    expiryCandleTs: expiryCandleTs,
+    expiryCloseTs: expiryCloseTs,
+    debug: debug
   };
 }
+
 
 function chooseLines(pair, entry, direction, resistances, supports, atr) {
   const config = PAIR_MAP[pair];
@@ -1976,7 +2109,7 @@ function chooseLines(pair, entry, direction, resistances, supports, atr) {
 function buildReason(pair, setup, lines) {
   const chip = (name) => setup.indicators.find(item => item.name === name) || { value: '' };
   const lineLabel = lines[0].side + ' ' + formatPrice(pair, lines[0].price);
-  return pair + ' ' + setup.direction + ' setup. Main Trend ' + String(chip('Main Trend').value).toLowerCase() +
+  return pair + ' ' + setup.direction + ' setup. Trend (EMA50) ' + String(chip('Trend (EMA50)').value).toLowerCase() +
     ', EMA 9/21 ' + String(chip('EMA 9/21').value).toLowerCase() +
     ', RSI ' + chip('RSI').value +
     ', MACD ' + String(chip('MACD').value).toLowerCase() +
@@ -1992,7 +2125,8 @@ function buildWaitInfo(pair, setup, threshold) {
     confidence: setup.confidence,
     direction: setup.direction,
     indicators: setup.indicators,
-    reason: reason
+    reason: reason,
+    debug: setup.debug || null
   };
 }
 
@@ -2065,7 +2199,8 @@ async function createNewSignal() {
       confidence: 0,
       direction: null,
       indicators: [],
-      reason: pair + ': no real, fresh 1-minute candles available. WAIT. Retrying in a few seconds.'
+      reason: pair + ': no real, fresh 1-minute candles available. WAIT. Retrying in a few seconds.',
+      debug: null
     };
     renderLive();
     if (state.settings.autoGenerate) scheduleNextSignal(WAIT_RETRY_DELAY);
@@ -2076,14 +2211,23 @@ async function createNewSignal() {
   if (!setup.direction || setup.confidence < threshold) {
     state.status = { kind: 'wait' };
     state.wait = buildWaitInfo(pair, setup, threshold);
+    if (state.wait) { state.wait.debug = setup.debug; if (state.wait.debug) state.wait.debug.threshold = threshold; }
+    console.log('[ISHAN DEBUG] WAIT', { pair: pair, confidence: setup.confidence, direction: setup.direction, threshold: threshold, votes: setup.debug ? setup.debug.callCount + ' CALL / ' + setup.debug.putCount + ' PUT' : '' });
     renderLive();
     if (state.settings.autoGenerate) scheduleNextSignal(WAIT_RETRY_DELAY);
     return;
   }
 
   const now = Date.now();
-  const duration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
+  const rawDuration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
+  const candleCount = Math.max(1, Math.round(rawDuration / 60));
+  const duration = candleCount * 60;
   const lines = chooseLines(pair, setup.entry, setup.direction, setup.levels.resistances, setup.levels.supports, setup.atr);
+  const entryCandleTs = setup.entryCandleTs;
+  const expiryCandleTs = entryCandleTs + duration;
+  const expiryCloseTs = expiryCandleTs + 60;
+  const endsAt = expiryCloseTs * 1000;
+  if (setup.debug) { setup.debug.threshold = threshold; setup.debug.expiryCandleTs = expiryCandleTs; setup.debug.expiryCloseTs = expiryCloseTs; setup.debug.duration = duration; }
   const signal = {
     id: randomId('sig'),
     pair: pair,
@@ -2091,11 +2235,15 @@ async function createNewSignal() {
     confidence: setup.confidence,
     duration: duration,
     createdAt: now,
-    endsAt: now + duration * 1000,
+    endsAt: endsAt,
     entryPrice: setup.entry,
+    entryCandleTs: entryCandleTs,
+    expiryCandleTs: expiryCandleTs,
+    expiryCloseTs: expiryCloseTs,
     lines: lines,
     indicators: setup.indicators,
-    reason: buildReason(pair, setup, lines)
+    reason: buildReason(pair, setup, lines),
+    debug: setup.debug
   };
 
   state.result = null;
@@ -2114,30 +2262,63 @@ async function resolveActiveSignal() {
   resolving = true;
   state.active = null;
   try {
-    // Expiry price comes from the latest CLOSED 1-minute candle close,
-    // so WIN/LOSS is judged on real OHLC (not on a forming or flat bar).
+    // Expiry price comes from the CLOSED candle that closes at expiry time.
+    // We wait until that candle is actually closed and available in the feed,
+    // so we never judge WIN/LOSS on the entry candle or a forming bar.
+    const entryCandleTs = Number.isFinite(signal.entryCandleTs) ? signal.entryCandleTs : null;
+    const expiryCandleTs = Number.isFinite(signal.expiryCandleTs) ? signal.expiryCandleTs : (entryCandleTs != null ? entryCandleTs + (signal.duration || 60) : null);
     let exitPrice = null;
-    try {
-      const data = await fetchPairData(signal.pair, { force: true });
-      if (data && Number.isFinite(data.price) && data.price > 0) {
-        exitPrice = data.price;
-        updateMarketFromData(signal.pair, data);
+    let exitCandle = null;
+    let exitSource = 'entry (tie)';
+    // Poll for the exact expiry candle (up to ~18s).
+    for (let attempt = 0; attempt < 12 && !exitCandle; attempt++) {
+      try {
+        const data = await fetchPairData(signal.pair, { force: true });
+        if (data && Array.isArray(data.candles)) {
+          if (expiryCandleTs != null) {
+            exitCandle = data.candles.find(c => c.ts === expiryCandleTs) || null;
+          }
+          if (!exitCandle && expiryCandleTs != null) {
+            // fallback: first closed candle at or after expiry candle ts
+            const later = data.candles.filter(c => c.ts >= expiryCandleTs).sort((a,b) => a.ts - b.ts);
+            if (later.length) exitCandle = later[0];
+          }
+          if (exitCandle) {
+            exitPrice = exitCandle.close;
+            exitSource = 'expiry candle close';
+            updateMarketFromData(signal.pair, data);
+          }
+        }
+      } catch (error) {
+        exitPrice = null;
       }
-    } catch (error) {
-      exitPrice = null;
+      if (!exitCandle) await new Promise(r => setTimeout(r, 1500));
+    }
+    // Fallbacks if the exact candle never arrived.
+    if (exitPrice === null) {
+      try {
+        const data = await fetchPairData(signal.pair, { force: true });
+        if (data && Array.isArray(data.candles) && data.candles.length) {
+          const last = data.candles[data.candles.length - 1];
+          if (last && Number.isFinite(last.close) && last.close > 0 && (entryCandleTs == null || last.ts > entryCandleTs)) {
+            exitCandle = last;
+            exitPrice = last.close;
+            exitSource = 'later candle close';
+            updateMarketFromData(signal.pair, data);
+          }
+        }
+      } catch (error) { exitPrice = null; }
     }
     if (exitPrice === null) {
       try {
         const prices = await fetchTvPrices([signal.pair]);
-        if (Number.isFinite(prices[signal.pair]) && prices[signal.pair] > 0) exitPrice = prices[signal.pair];
-      } catch (error) {
-        exitPrice = null;
-      }
+        if (Number.isFinite(prices[signal.pair]) && prices[signal.pair] > 0) { exitPrice = prices[signal.pair]; exitSource = 'scanner tick'; }
+      } catch (error) { exitPrice = null; }
     }
     if (exitPrice === null && market[signal.pair] && Number.isFinite(market[signal.pair].price) && market[signal.pair].price > 0) {
-      exitPrice = market[signal.pair].price;
+      exitPrice = market[signal.pair].price; exitSource = 'market price';
     }
-    if (exitPrice === null) exitPrice = signal.entryPrice;
+    if (exitPrice === null) { exitPrice = signal.entryPrice; exitSource = 'entry (tie)'; }
     feedState.status = 'ok';
     feedState.error = '';
     const config = PAIR_MAP[signal.pair];
@@ -2148,8 +2329,24 @@ async function resolveActiveSignal() {
       id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
       duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt, entryPrice: signal.entryPrice,
       exitPrice: exitPrice, lines: signal.lines, indicators: signal.indicators, reason: signal.reason,
-      result: won ? 'WIN' : 'LOSS', pips: pips, resolvedAt: Date.now()
+      result: won ? 'WIN' : 'LOSS', pips: pips, resolvedAt: Date.now(),
+      entryCandleTs: entryCandleTs, expiryCandleTs: expiryCandleTs,
+      entryOpen: signal.debug ? signal.debug.entryOpen : null,
+      entryClose: signal.debug ? signal.debug.entryClose : signal.entryPrice,
+      expiryOpen: exitCandle ? exitCandle.open : null,
+      expiryClose: exitCandle ? exitCandle.close : exitPrice,
+      exitSource: exitSource
     };
+
+    console.log('[ISHAN DEBUG] RESULT', {
+      pair: signal.pair, direction: signal.direction,
+      entryCandleTs: entryCandleTs != null ? new Date(entryCandleTs*1000).toISOString() : null,
+      entryOpen: result.entryOpen, entryClose: result.entryClose,
+      expiryCandleTs: expiryCandleTs != null ? new Date(expiryCandleTs*1000).toISOString() : null,
+      expiryOpen: result.expiryOpen, expiryClose: result.expiryClose,
+      diff: diff, rule: signal.direction + ' wins if ' + (signal.direction === 'CALL' ? 'expiry > entry' : 'expiry < entry') + '; tie=LOSS',
+      result: result.result, pips: pips, exitSource: exitSource
+    });
 
     ensureToday();
     state.stats.total += 1;
@@ -2236,6 +2433,7 @@ function renderLive() {
   renderHistory();
   renderTouch();
   renderReason();
+  renderDebug();
   updateFeedLabel();
 }
 
@@ -2487,6 +2685,95 @@ function renderReason() {
   $('indicatorChips').innerHTML = signal.indicators.map(item =>
     '<span class="ind-chip ' + item.tone + '"><span class="ind-name">' + item.name + '</span><span class="ind-val">' + item.value + '</span></span>'
   ).join('');
+}
+
+
+function fmtCandleTime(ts) {
+  if (!Number.isFinite(ts)) return '—';
+  const d = new Date(ts * 1000);
+  const utc = d.getUTCHours().toString().padStart(2,'0') + ':' + d.getUTCMinutes().toString().padStart(2,'0') + ':' + d.getUTCSeconds().toString().padStart(2,'0') + ' UTC';
+  const loc = d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0') + ':' + d.getSeconds().toString().padStart(2,'0');
+  return loc + ' (UTC ' + utc + ')';
+}
+
+function debugRowsHtml(debug) {
+  if (!debug) return '<p class="debug-empty">No indicator values yet.</p>';
+  const rows = Array.isArray(debug.rows) ? debug.rows : [];
+  let html = rows.map(r => {
+    const voteCls = r.vote === 'CALL' ? 'call' : r.vote === 'PUT' ? 'put' : 'neutral';
+    return '<div class="debug-row">' +
+      '<span class="debug-name">' + r.name + '</span>' +
+      '<span class="debug-value">' + r.value + (r.detail ? '<br><span style="color:var(--dim);font-size:.64rem">' + r.detail + '</span>' : '') + '</span>' +
+      '<span class="debug-vote ' + voteCls + '">' + r.vote + ' (' + r.weight + ')</span>' +
+    '</div>';
+  }).join('');
+  html += '<div class="debug-section"><h3>Vote totals</h3>' +
+    '<div class="debug-kv"><span class="k">CALL votes</span><span class="v">' + (debug.callCount || 0) + ' indicators · weight ' + (debug.callWeight || 0).toFixed(1) + '</span></div>' +
+    '<div class="debug-kv"><span class="k">PUT votes</span><span class="v">' + (debug.putCount || 0) + ' indicators · weight ' + (debug.putWeight || 0).toFixed(1) + '</span></div>' +
+    '<div class="debug-kv"><span class="k">NEUTRAL</span><span class="v">' + (debug.neutralCount || 0) + ' indicators</span></div>' +
+    '<div class="debug-kv"><span class="k">Signed / total weight</span><span class="v">' + (debug.signed != null ? debug.signed.toFixed(2) : '—') + ' / ' + (debug.totalWeight != null ? debug.totalWeight.toFixed(1) : '—') + '</span></div>' +
+    '<div class="debug-kv"><span class="k">Confidence (agreement)</span><span class="v">' + (debug.confidence != null ? debug.confidence + '%' : '—') + '</span></div>' +
+    '<div class="debug-kv"><span class="k">Threshold</span><span class="v">' + (debug.threshold != null ? debug.threshold + '%' : '—') + '</span></div>' +
+    '<div class="debug-kv"><span class="k">Direction</span><span class="v">' + (debug.direction || '—') + '</span></div>' +
+  '</div>';
+  html += '<div class="debug-section"><h3>Candle timestamps (UTC)</h3>' +
+    '<div class="debug-kv"><span class="k">Entry candle open time</span><span class="v">' + fmtCandleTime(debug.entryCandleTs) + '</span></div>' +
+    '<div class="debug-kv"><span class="k">Entry candle open / close</span><span class="v">' + (debug.entryOpen != null ? Number(debug.entryOpen).toFixed(5) : '—') + ' / ' + (debug.entryClose != null ? Number(debug.entryClose).toFixed(5) : '—') + '</span></div>' +
+    '<div class="debug-kv"><span class="k">Expiry candle open time</span><span class="v">' + fmtCandleTime(debug.expiryCandleTs) + '</span></div>' +
+    '<div class="debug-kv"><span class="k">Expiry candle open / close</span><span class="v">' + (debug.expiryOpen != null ? Number(debug.expiryOpen).toFixed(5) : '—') + ' / ' + (debug.expiryClose != null ? Number(debug.expiryClose).toFixed(5) : '—') + '</span></div>' +
+  '</div>';
+  return html;
+}
+
+function renderDebug() {
+  const body = $('debugBody');
+  const status = $('debugStatus');
+  if (!body) return;
+  const signal = state.active;
+  const result = state.result;
+  const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
+  let debug = null;
+  let label = 'WAITING';
+  let ruleText = null;
+  if (signal) {
+    debug = signal.debug;
+    label = 'LIVE';
+  } else if (result) {
+    debug = result.debug || null;
+    if (!debug && result.entryCandleTs != null) {
+      debug = { entryCandleTs: result.entryCandleTs, entryOpen: result.entryOpen, entryClose: result.entryClose, expiryCandleTs: result.expiryCandleTs, expiryOpen: result.expiryOpen, expiryClose: result.expiryClose, confidence: result.confidence, direction: result.direction, threshold: state.settings.threshold, rows: [], callCount:0, putCount:0, neutralCount:0, callWeight:0, putWeight:0, totalWeight:0, signed:0 };
+    }
+    label = result.result;
+    const entryP = result.entryClose != null ? result.entryClose : result.entryPrice;
+    const exitP = result.expiryClose != null ? result.expiryClose : result.exitPrice;
+    const diff = exitP - entryP;
+    ruleText = (result.direction === 'CALL' ? 'CALL' : 'PUT') + ' wins if expiry ' + (result.direction === 'CALL' ? '>' : '<') + ' entry; tie = LOSS. ' +
+      'entry ' + Number(entryP).toFixed(5) + ' -> expiry ' + Number(exitP).toFixed(5) + ' = ' + (diff > 0 ? '+' : '') + diff.toFixed(5) + ' -> ' + result.result +
+      (result.exitSource ? ' (source: ' + result.exitSource + ')' : '');
+  } else if (waiting) {
+    debug = waiting.debug;
+    label = 'WAIT';
+  }
+  if (debug) {
+    if (result && !signal) {
+      debug.entryCandleTs = result.entryCandleTs != null ? result.entryCandleTs : debug.entryCandleTs;
+      debug.entryOpen = result.entryOpen != null ? result.entryOpen : debug.entryOpen;
+      debug.entryClose = result.entryClose != null ? result.entryClose : debug.entryClose;
+      debug.expiryCandleTs = result.expiryCandleTs != null ? result.expiryCandleTs : debug.expiryCandleTs;
+      debug.expiryOpen = result.expiryOpen != null ? result.expiryOpen : debug.expiryOpen;
+      debug.expiryClose = result.expiryClose != null ? result.expiryClose : debug.expiryClose;
+      debug.confidence = result.confidence;
+      debug.direction = result.direction;
+    }
+    if (debug.threshold == null) debug.threshold = state.settings.threshold;
+    body.innerHTML = debugRowsHtml(debug) + (ruleText ? '<div class="debug-rule">' + ruleText + '</div>' : '');
+  } else {
+    body.innerHTML = '<p class="debug-empty">Waiting for the next evaluation.</p>';
+  }
+  if (status) {
+    status.className = 'badge ' + (label === 'WIN' ? 'win' : label === 'LOSS' ? 'loss' : label === 'LIVE' ? 'live' : 'neutral');
+    status.textContent = label;
+  }
 }
 
 /* ================================================================
