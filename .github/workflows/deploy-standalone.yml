@@ -1,0 +1,28 @@
+name: Deploy standalone
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-standalone.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Fetch file
+        run: |
+          curl -fsSL https://triangle-frequent-lounge-detailed.trycloudflare.com/index.html -o new.html
+          test $(wc -c < new.html) -ge 125000
+          ! grep -qi otc new.html
+          grep -q 'Waiting for next 1m candle...' new.html
+          grep -q 'CANDLE_MS' new.html
+          cp new.html index.html
+      - name: Commit and push
+        run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add index.html
+          git commit -m 'Trigger signals only at 1m candle start with waiting countdown'
+          git push
