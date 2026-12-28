@@ -1,0 +1,28 @@
+name: Deploy standalone panel
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch, validate and commit index.html
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-delay 3 'https://determining-administration-manitoba-specials.trycloudflare.com/index.html' -o /tmp/new-index.html
+          SIZE=$(wc -c < /tmp/new-index.html)
+          echo "size=$SIZE"
+          test "$SIZE" -gt 125000
+          grep -q 'Math.ceil(signal.endsAt / CANDLE_MS)' /tmp/new-index.html
+          test "$(grep -o "symbol: '" /tmp/new-index.html | wc -l)" -eq 86
+          test "$(grep -ci otc /tmp/new-index.html || true)" -eq 0
+          cp /tmp/new-index.html index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html
+          if git diff --cached --quiet; then echo 'no change'; exit 0; fi
+          git commit -m 'Fire next signal at the same 1m candle boundary as the result'
+          git push origin HEAD:main
