@@ -1,4 +1,6 @@
 name: Deploy standalone panel
+permissions:
+  contents: write
 on:
   push:
     branches: [main]
@@ -22,7 +24,7 @@ jobs:
       - name: Commit and push
         run: |
           git config user.name "mrmillianore-bot"
-          git config user.email "mrmillianore@gmail.com"
+          git config user.email "mrmillionore@gmail.com"
           git add index.html
           git commit -m "Indicator-based prediction: real 1m OHLC, strict win/loss" || echo "nothing to commit"
           git push
