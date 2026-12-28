@@ -17,7 +17,7 @@
   - Saved settings use STORAGE_KEY in the script. Change it to start with fresh data.
 
   DATA NOTE
-  Prices come from public live feeds (Twelve Data demo key, Yahoo Finance, TradingView scanner).
+  Prices come from public live feeds (biquote.io 1-minute OHLC, Twelve Data demo key, TradingView scanner).
   Indicators and signals are calculated in the browser from real 1-minute candles.
   The TradingView chart uses TradingView tv.js on the Chart tab.
 -->
@@ -1035,10 +1035,10 @@
    Prices, pairs, pips and TradingView symbols are listed here.
    ================================================================ */
 const APP_NAME = 'ISHAN PRO V.2';
-const STORAGE_KEY = 'ishanProV2.live.v2';
-const DEFAULT_SETTINGS = Object.freeze({ sound: true, autoGenerate: true, duration: 60, threshold: 70 });
+const STORAGE_KEY = 'ishanProV2.live.v3';
+const DEFAULT_SETTINGS = Object.freeze({ sound: true, autoGenerate: true, duration: 60, threshold: 62 });
 const MIN_DURATION = 10, MAX_DURATION = 300;
-const MIN_THRESHOLD = 70, MAX_THRESHOLD = 90;
+const MIN_THRESHOLD = 62, MAX_THRESHOLD = 90;
 const MAX_HISTORY = 100;
 const NEXT_SIGNAL_DELAY = 3000;   // ms after a result before the next attempt
 const TICKER_REFRESH = 5000;      // ms between live feed refreshes for the selected pair
@@ -1425,6 +1425,53 @@ function cleanCandles(raw) {
   return [...seen.values()].sort((a, b) => a.ts - b.ts);
 }
 
+// True if the newest closed candles show real price movement (open != close).
+// Flat feeds (like Yahoo EURUSD) return the same price for open and close.
+function hasRealOhlc(candles) {
+  if (!Array.isArray(candles) || candles.length < 60) return false;
+  const tail = candles.slice(-20);
+  let moved = 0;
+  for (const c of tail) {
+    if (c.close !== c.open || c.high !== c.low) moved += 1;
+  }
+  return moved >= Math.ceil(tail.length * 0.6);
+}
+
+// True if the latest closed candle is older than 3 minutes.
+function isStaleCandles(candles) {
+  if (!Array.isArray(candles) || !candles.length) return true;
+  const last = candles[candles.length - 1];
+  return nowSec() - last.ts > 180;
+}
+
+// Real 1-minute OHLC candles from biquote.io (MetaTrader 5 broker feed,
+// no key, CORS open). The newest bar is the forming candle and is dropped.
+// Only CLOSED candles are returned to the indicator engine.
+async function fetchBiquote(config) {
+  const url = 'https://biquote.io/api/' + encodeURIComponent(config.symbol) + '/ohlc?interval=1m&limit=320';
+  const j = await fetchWithTimeout(url, 20000, true);
+  if (!j || !Array.isArray(j.bars)) throw new Error('biquote returned no bars');
+  const raw = [];
+  for (const bar of j.bars) {
+    if (!bar || bar.isOpen === true) continue; // drop the forming candle
+    const ts = Math.floor(Date.parse(String(bar.openTime || '')) / 1000);
+    if (!Number.isFinite(ts)) continue;
+    raw.push({ ts: ts, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
+  }
+  const candles = cleanCandles(raw);
+  if (candles.length < 60) throw new Error('biquote returned too few closed candles');
+  const last = candles[candles.length - 1];
+  return {
+    candles: candles,
+    price: last.close,
+    prevClose: candles[0].open,
+    label: 'biquote.io 1m OHLC (' + config.symbol + ', MT5 feed)',
+    shortLabel: 'biquote 1m',
+    source: 'biquote'
+  };
+}
+
+// Twelve Data demo key is a second real 1m OHLC source for EUR/USD and USD/JPY.
 async function fetchTwelveData(config) {
   const url = 'https://api.twelvedata.com/time_series?symbol=' + encodeURIComponent(config.td) +
     '&interval=1min&outputsize=300&timezone=UTC&apikey=demo&format=JSON';
@@ -1439,64 +1486,18 @@ async function fetchTwelveData(config) {
     raw.push({ ts: ts, open: row.open, high: row.high, low: row.low, close: row.close });
   }
   const candles = cleanCandles(raw);
-  if (candles.length < 60) throw new Error('Twelve Data returned too few candles');
+  // The newest Twelve Data row is the forming candle. Drop it.
+  if (candles.length > 1) candles.pop();
+  if (candles.length < 60) throw new Error('Twelve Data returned too few closed candles');
   const last = candles[candles.length - 1];
   return {
     candles: candles,
     price: last.close,
     prevClose: candles[0].open,
-    label: 'Twelve Data (' + config.td + ', demo key)',
+    label: 'Twelve Data (' + config.td + ', demo key, closed 1m candles)',
     shortLabel: 'Twelve Data',
     source: 'twelvedata_demo'
   };
-}
-
-async function fetchYahoo(config) {
-  const yUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(config.yahoo) +
-    '?interval=1m&range=1d&includePrePost=false';
-  const targets = [
-    'https://r.jina.ai/' + yUrl,
-    'https://api.allorigins.win/raw?url=' + encodeURIComponent(yUrl),
-    'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(yUrl)
-  ];
-  const errors = [];
-  for (const url of targets) {
-    try {
-      const text = await fetchWithTimeout(url, 25000, false);
-      const start = text.indexOf('{"chart"');
-      if (start < 0) throw new Error('response has no chart JSON');
-      const payload = JSON.parse(text.slice(start));
-      const chart = payload && payload.chart ? payload.chart : {};
-      if (chart.error) throw new Error(String(chart.error.description || chart.error));
-      const res = Array.isArray(chart.result) ? chart.result[0] : null;
-      if (!res) throw new Error('Yahoo returned no result');
-      const meta = res.meta || {};
-      const tsList = res.timestamp || [];
-      const q = (res.indicators && res.indicators.quote && res.indicators.quote[0]) || {};
-      const opens = q.open || [], highs = q.high || [], lows = q.low || [], closes = q.close || [];
-      const raw = [];
-      for (let i = 0; i < tsList.length; i++) {
-        if (closes[i] == null || opens[i] == null || highs[i] == null || lows[i] == null) continue;
-        raw.push({ ts: tsList[i], open: opens[i], high: highs[i], low: lows[i], close: closes[i] });
-      }
-      const candles = cleanCandles(raw);
-      if (candles.length < 60) throw new Error('Yahoo returned too few candles');
-      const last = candles[candles.length - 1];
-      const livePrice = Number(meta.regularMarketPrice);
-      const prevClose = Number(meta.chartPreviousClose != null ? meta.chartPreviousClose : meta.previousClose);
-      return {
-        candles: candles,
-        price: Number.isFinite(livePrice) && livePrice > 0 ? livePrice : last.close,
-        prevClose: Number.isFinite(prevClose) && prevClose > 0 ? prevClose : candles[0].open,
-        label: 'Yahoo Finance (' + config.symbol + ' via public reader)',
-        shortLabel: 'Yahoo Finance',
-        source: 'yahoo'
-      };
-    } catch (error) {
-      errors.push(String(error && error.message ? error.message : error));
-    }
-  }
-  throw new Error(errors.join(' | ') || 'Yahoo feed failed');
 }
 
 const TV_SCANNER_URL = 'https://scanner.tradingview.com/global/scan';
@@ -1545,15 +1546,18 @@ function fetchPairData(symbol, options) {
   if (!config) return Promise.reject(new Error('Unknown pair'));
   const promise = (async () => {
     let data;
-    if (config.td) {
-      try {
+    try {
+      data = await fetchBiquote(config);
+    } catch (bqError) {
+      if (config.td) {
         data = await fetchTwelveData(config);
-      } catch (tdError) {
-        data = await fetchYahoo(config);
+      } else {
+        throw bqError;
       }
-    } else {
-      data = await fetchYahoo(config);
     }
+    // Reject flat or stale candles so the signal engine never trades on them.
+    if (!hasRealOhlc(data.candles)) throw new Error('Candle data is flat: no real movement');
+    if (isStaleCandles(data.candles)) throw new Error('Candle data is stale');
     data.fetchedAt = Date.now();
     feedCache[symbol] = data;
     return data;
@@ -1849,6 +1853,7 @@ function findLevels(candles, entry, atr) {
 // Score every indicator from real candle values. Each indicator votes bull, bear or neutral.
 function evaluateSetup(pair, candles) {
   if (!Array.isArray(candles) || candles.length < 60) return null;
+  if (!hasRealOhlc(candles) || isStaleCandles(candles)) return null;
   const n = candles.length;
   const closes = candles.map(c => c.close);
   const last = candles[n - 1];
@@ -2054,16 +2059,16 @@ async function createNewSignal() {
     setup = null;
   }
   if (!setup) {
-    state.status = { kind: 'retrying' };
+    state.status = { kind: 'wait' };
     state.wait = {
       pair: pair,
       confidence: 0,
       direction: null,
       indicators: [],
-      reason: pair + ': not enough 1-minute candles to calculate indicators. Retrying every 5 seconds.'
+      reason: pair + ': no real, fresh 1-minute candles available. WAIT. Retrying in a few seconds.'
     };
     renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal(FETCH_RETRY_DELAY);
+    if (state.settings.autoGenerate) scheduleNextSignal(WAIT_RETRY_DELAY);
     return;
   }
 
@@ -2109,23 +2114,22 @@ async function resolveActiveSignal() {
   resolving = true;
   state.active = null;
   try {
-    // Expiry price comes from the live market. TradingView scanner is the
-    // same source as the visible chart. The candle feed and the last live
-    // ticker price are fallbacks when the scanner does not answer.
+    // Expiry price comes from the latest CLOSED 1-minute candle close,
+    // so WIN/LOSS is judged on real OHLC (not on a forming or flat bar).
     let exitPrice = null;
     try {
-      const prices = await fetchTvPrices([signal.pair]);
-      if (Number.isFinite(prices[signal.pair]) && prices[signal.pair] > 0) exitPrice = prices[signal.pair];
+      const data = await fetchPairData(signal.pair, { force: true });
+      if (data && Number.isFinite(data.price) && data.price > 0) {
+        exitPrice = data.price;
+        updateMarketFromData(signal.pair, data);
+      }
     } catch (error) {
       exitPrice = null;
     }
     if (exitPrice === null) {
       try {
-        const data = await fetchPairData(signal.pair, { force: true });
-        if (data && Number.isFinite(data.price) && data.price > 0) {
-          exitPrice = data.price;
-          updateMarketFromData(signal.pair, data);
-        }
+        const prices = await fetchTvPrices([signal.pair]);
+        if (Number.isFinite(prices[signal.pair]) && prices[signal.pair] > 0) exitPrice = prices[signal.pair];
       } catch (error) {
         exitPrice = null;
       }
@@ -2309,8 +2313,10 @@ function renderLiveCard() {
     manual.textContent = 'Retry Now';
   } else if (status.kind === 'wait' && waiting) {
     $('resultAt').textContent = 'Checking again soon…';
-    boxMain.textContent = 'WAIT — NO CLEAR SETUP';
-    boxSub.textContent = waiting.pair + ' · ' + waiting.confidence + '% agreement · need ' + state.settings.threshold + '%';
+    boxMain.textContent = waiting.confidence > 0 ? 'WAIT — NO CLEAR SETUP' : 'WAIT — NO REAL CANDLES';
+    boxSub.textContent = waiting.confidence > 0
+      ? waiting.pair + ' · ' + waiting.confidence + '% agreement · need ' + state.settings.threshold + '%'
+      : waiting.pair + ' · real 1-minute candles not available yet';
     manual.textContent = 'Check Now';
   } else if (!autoOn) {
     $('resultAt').textContent = 'Auto signals paused';
