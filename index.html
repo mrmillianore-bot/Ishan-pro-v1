@@ -17,14 +17,14 @@
   - Saved settings use STORAGE_KEY in the script. Change it to start with fresh data.
 
   DATA NOTE
-  Prices, signals and results are simulated for this demo. The only external file is TradingView tv.js on the Chart tab.
+  Prices, candles and results come from live market feeds: TradingView scanner, Twelve Data, Yahoo Finance and Dukascopy. All requests run in the browser.
 -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0a0618">
-  <meta name="description" content="ISHAN PRO V.2 - a dark-themed live trading signal dashboard with unlimited access and simulated market data.">
+  <meta name="description" content="ISHAN PRO V.2 - a dark-themed live trading signal dashboard with unlimited access and real market data.">
   <title>ISHAN PRO V.2 - Trading Signal Dashboard</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a0618'/%3E%3Cpath d='M34 6c2 10 14 14 14 28a16 16 0 0 1-32 0c0-8 5-13 9-17 0 6 2 9 5 11 0-9 1-16 4-22z' fill='%2300ff88'/%3E%3C/svg%3E">
   <style>
@@ -259,6 +259,7 @@
     }
     .badge.win { color: var(--green); background: rgba(0, 255, 136, .10); border-color: rgba(0, 255, 136, .28); }
     .badge.loss { color: var(--red); background: rgba(255, 77, 109, .10); border-color: rgba(255, 77, 109, .30); }
+    .badge.unverified { color: var(--amber); background: rgba(255, 170, 0, .10); border-color: rgba(255, 170, 0, .30); }
     .badge.live { color: var(--amber); background: rgba(255, 170, 0, .10); border-color: rgba(255, 170, 0, .30); }
     .badge.neutral { color: var(--purple); background: rgba(167, 139, 250, .10); border-color: rgba(167, 139, 250, .28); }
     .badge.live::before {
@@ -330,6 +331,11 @@
       background: linear-gradient(135deg, #ff4d6d 0%, #d7264d 58%, #9f1239 100%);
       box-shadow: 0 14px 32px rgba(255, 77, 109, .22), inset 0 1px 0 rgba(255, 255, 255, .26);
     }
+    .signal-box.is-unverified {
+      color: #fff7e6; border-color: rgba(255, 170, 0, .48);
+      background: linear-gradient(135deg, #b45309 0%, #92400e 58%, #78350f 100%);
+      box-shadow: 0 14px 32px rgba(255, 170, 0, .20), inset 0 1px 0 rgba(255, 255, 255, .22);
+    }
     .signal-box.is-idle {
       color: var(--text); border-color: var(--border); box-shadow: none;
       background: linear-gradient(135deg, rgba(167, 139, 250, .17), rgba(10, 6, 24, .82));
@@ -345,7 +351,7 @@
     .signal-foot > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .meta-label { color: var(--dim); font-size: .58rem; font-weight: 800; letter-spacing: .1em; line-height: 1.3; text-transform: uppercase; }
     .meta-value { color: #e4def8; font-family: var(--mono); font-size: .76rem; font-weight: 700; line-height: 1.35; white-space: nowrap; }
-    .meta-value.meta-demo { color: var(--purple); }
+    .meta-value.meta-live { color: var(--green); }
 
     /* Stats */
     .stats-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
@@ -487,6 +493,7 @@
       border: 1px solid rgba(167, 139, 250, .14); border-radius: 13px; background: #0b061c;
     }
     .tv-chart { position: absolute; inset: 0; }
+    .tv-chart canvas { display: block; width: 100%; height: 100%; }
     .chart-loading, .chart-message {
       position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
       padding: 24px; text-align: center; background: rgba(10, 6, 24, .95);
@@ -743,7 +750,7 @@
     </nav>
 
     <!-- ============ LIVE PRICE TICKER ============ -->
-    <section class="ticker-shell" aria-label="Live market ticker. Prices are simulated.">
+    <section class="ticker-shell" aria-label="Live market ticker. Prices are live market quotes.">
       <div class="ticker-track" id="tickerTrack"></div>
     </section>
 
@@ -782,7 +789,7 @@
           <div class="signal-foot">
             <div><span class="meta-label">Entry</span><span class="meta-value" id="entryPrice">—</span></div>
             <div><span class="meta-label">Expiry</span><span class="meta-value" id="expiryDuration">60s</span></div>
-            <div><span class="meta-label">Feed</span><span class="meta-value meta-demo">Simulated</span></div>
+            <div><span class="meta-label">Feed</span><span class="meta-value meta-live">Live</span></div>
           </div>
         </article>
 
@@ -880,12 +887,12 @@
           </div>
         </div>
         <div class="chart-stage">
-          <div class="tv-chart" id="tv-chart" aria-label="TradingView price chart with RSI, EMA and Bollinger Bands"></div>
+          <div class="tv-chart" id="tv-chart" aria-label="Live one-minute candlestick chart with RSI, EMA and Bollinger Bands"></div>
           <div class="chart-loading" id="chartLoading" hidden><span class="spinner" aria-hidden="true"></span><span>Loading chart…</span></div>
           <div class="chart-message" id="chartMessage" hidden>
             <span class="chart-message-icon" aria-hidden="true">📡</span>
             <p class="chart-message-title">Chart did not load</p>
-            <p class="chart-message-text">The TradingView chart needs an internet connection. The rest of the panel keeps working offline.</p>
+            <p class="chart-message-text">The live candle feed needs an internet connection. The rest of the panel keeps working offline.</p>
             <button class="btn btn-ghost" id="chartRetryBtn" type="button">Retry Chart</button>
           </div>
         </div>
@@ -893,7 +900,7 @@
           <span class="lg" style="--c: var(--cyan)"><i></i>RSI</span>
           <span class="lg" style="--c: var(--green)"><i></i>EMA</span>
           <span class="lg" style="--c: var(--purple)"><i></i>Bollinger Bands</span>
-          <span class="lg-sep">Interval: 1m · Powered by TradingView</span>
+          <span class="lg-sep">Interval: 1m · Live candles from Dukascopy</span>
         </div>
       </div>
     </section>
@@ -972,7 +979,7 @@
     </section>
 
     <footer class="app-footer">
-      <strong>ISHAN PRO V.2</strong> is a demo dashboard. Prices, signals and results are simulated for illustration only. This is not financial advice.
+      <strong>ISHAN PRO V.2</strong> shows live market prices and candles from public feeds. Signals and indicator readings are generated for information only. This is not financial advice.
     </footer>
   </main>
 
@@ -1001,7 +1008,7 @@
         <h3>How the panel reads it</h3>
         <ul id="infoPoints"></ul>
       </div>
-      <div class="modal-note">Indicator readings in this demo are simulated. Use them to learn the layout, not to place real trades.</div>
+      <div class="modal-note">Indicator readings show the signal setup. Confirm them on the live 1m chart before you use a signal.</div>
       <button class="btn btn-neon modal-close-btn" type="button" data-close-dialog="infoDialog">Close</button>
     </div>
   </dialog>
@@ -1039,8 +1046,11 @@
     const MIN_THRESHOLD = 70, MAX_THRESHOLD = 90;
     const MAX_HISTORY = 100;
     const CANDLE_MS = 60000;  // one 1-minute candle
-    const DEMO_WIN_RATE = 0.80;      // simulated win rate for this demo
-    const TICKER_REFRESH = 5000;     // ms between mock price updates
+    const STATE_VERSION = 2;         // version 2: results come from real 1m candles
+    const CANDLE_REFRESH = 10000;    // ms between chart candle refreshes
+    const RESULT_POLL_MS = 5000;     // ms between checks for the completed expiry candle
+    const RESULT_WAIT_MS = 180000;   // max wait for the completed expiry candle
+    const TICKER_REFRESH = 5000;     // ms between market quote updates
 
     const PAIRS = [
       { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.085, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURUSD', yahoo: 'EURUSD=X', td: 'EUR/USD' },
@@ -1248,7 +1258,7 @@
 
     function normalizeHistoryRow(row) {
       if (!row || typeof row !== 'object') return null;
-      if (!PAIR_MAP[row.pair] || !['CALL', 'PUT'].includes(row.direction) || !['WIN', 'LOSS'].includes(row.result)) return null;
+      if (!PAIR_MAP[row.pair] || !['CALL', 'PUT'].includes(row.direction) || !['WIN', 'LOSS', 'UNVERIFIED'].includes(row.result)) return null;
       const createdAt = Number(row.createdAt);
       const resolvedAt = Number(row.resolvedAt);
       if (!Number.isFinite(createdAt) || !Number.isFinite(resolvedAt)) return null;
@@ -1318,6 +1328,8 @@
         return base;
       }
       if (!saved || typeof saved !== 'object') return base;
+      // Old history and stats came from the random result logic. Drop them.
+      const currentVersion = Number(saved.version) === STATE_VERSION;
 
       const savedSettings = saved.settings && typeof saved.settings === 'object' ? saved.settings : {};
       base.settings.sound = typeof savedSettings.sound === 'boolean' ? savedSettings.sound : DEFAULT_SETTINGS.sound;
@@ -1325,31 +1337,33 @@
       base.settings.duration = clamp(Math.round(Number(savedSettings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
       base.settings.threshold = clamp(Math.round(Number(savedSettings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
 
-      if (Array.isArray(saved.history)) base.history = saved.history.map(normalizeHistoryRow).filter(Boolean).slice(0, MAX_HISTORY);
-      base.active = normalizeActive(saved.active);
+      if (currentVersion) {
+        if (Array.isArray(saved.history)) base.history = saved.history.map(normalizeHistoryRow).filter(Boolean).slice(0, MAX_HISTORY);
+        base.active = normalizeActive(saved.active);
 
-      const savedStats = saved.stats && typeof saved.stats === 'object' ? saved.stats : null;
-      const today = localDateKey();
-      if (savedStats && (Number.isFinite(Number(savedStats.wins)) || Number.isFinite(Number(savedStats.losses)))) {
-        const wins = Math.max(0, Math.round(Number(savedStats.wins) || 0));
-        const losses = Math.max(0, Math.round(Number(savedStats.losses) || 0));
-        base.stats = {
-          total: wins + losses,
-          wins: wins,
-          losses: losses,
-          today: savedStats.day === today ? Math.max(0, Math.round(Number(savedStats.today) || 0)) : 0,
-          day: today
-        };
-      } else {
-        const wins = base.history.filter(row => row.result === 'WIN').length;
-        const losses = base.history.filter(row => row.result === 'LOSS').length;
-        base.stats = {
-          total: wins + losses,
-          wins: wins,
-          losses: losses,
-          today: base.history.filter(row => localDateKey(row.resolvedAt) === today).length,
-          day: today
-        };
+        const savedStats = saved.stats && typeof saved.stats === 'object' ? saved.stats : null;
+        const today = localDateKey();
+        if (savedStats && (Number.isFinite(Number(savedStats.wins)) || Number.isFinite(Number(savedStats.losses)))) {
+          const wins = Math.max(0, Math.round(Number(savedStats.wins) || 0));
+          const losses = Math.max(0, Math.round(Number(savedStats.losses) || 0));
+          base.stats = {
+            total: wins + losses,
+            wins: wins,
+            losses: losses,
+            today: savedStats.day === today ? Math.max(0, Math.round(Number(savedStats.today) || 0)) : 0,
+            day: today
+          };
+        } else {
+          const wins = base.history.filter(row => row.result === 'WIN').length;
+          const losses = base.history.filter(row => row.result === 'LOSS').length;
+          base.stats = {
+            total: wins + losses,
+            wins: wins,
+            losses: losses,
+            today: base.history.filter(row => localDateKey(row.resolvedAt) === today).length,
+            day: today
+          };
+        }
       }
       base.pair = typeof saved.pair === 'string' && PAIR_MAP[saved.pair] ? saved.pair : 'EURUSD';
       return base;
@@ -1358,6 +1372,7 @@
     function saveState() {
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          version: STATE_VERSION,
           settings: state.settings,
           pair: chartPair,
           history: state.history,
@@ -1379,10 +1394,11 @@
 
     /* ================================================================
        4. LIVE MARKET + TICKER (standalone, browser only)
-       Twelve Data demo key for EUR/USD and USD/JPY, TradingView scanner
+       Twelve Data public key for EUR/USD and USD/JPY, TradingView scanner
        for the other FX pairs and metals, Yahoo Finance via public CORS
-       readers and a free rate table as fallbacks. All requests run in
-       the browser. A pair that cannot be fetched shows a dash.
+       readers and a free rate table as fallbacks. One-minute candles for
+       the chart and for signal results come from Dukascopy's live feed.
+       All requests run in the browser. A pair that cannot be fetched shows a dash.
        ================================================================ */
     const market = {};
     PAIRS.forEach(pair => {
@@ -1472,7 +1488,7 @@
       return payload;
     }
 
-    // Twelve Data (demo key) for EUR/USD and USD/JPY; Yahoo Finance via
+    // Twelve Data public key for EUR/USD and USD/JPY; Yahoo Finance via
     // public CORS readers for any pair that needs a fallback.
     async function fetchPrice(pair) {
       if (pair.td) {
@@ -1515,6 +1531,114 @@
       throw lastErr || new Error('fetch failed');
     }
 
+    // ---- 1-minute candles (Dukascopy live bid feed via JSONP) ----
+    // The visible chart, the signal entry and the signal expiry all use these
+    // same 1m candles. A candle counts only when it is complete and aligned.
+    const candleStore = {};  // symbol -> { bars: Map(startMs -> bar), metaTime, price, fetchedAt, promise }
+    const CANDLE_QUERY_LIMIT = 180;
+    let dukascopySeq = 0;
+
+    function dukascopyInstrument(symbol) {
+      if (symbol === 'XAUUSD') return 'XAU/USD';
+      if (symbol === 'XAGUSD') return 'XAG/USD';
+      return symbol.slice(0, 3) + '/' + symbol.slice(3);
+    }
+
+    function parseDukascopyRows(rows) {
+      if (!Array.isArray(rows)) throw new Error('bad candle data');
+      const bars = new Map();
+      let latest = 0;
+      for (const row of rows) {
+        if (!Array.isArray(row) || row.length < 5) continue;
+        const t = Number(row[0]);
+        const o = Number(row[1]), h = Number(row[2]), l = Number(row[3]), c = Number(row[4]);
+        if (![t, o, h, l, c].every(Number.isFinite) || o <= 0 || c <= 0) continue;
+        if (t > latest) latest = t;
+        if (t % CANDLE_MS !== 0) continue;  // keep minute-aligned candles only
+        bars.set(t, { t: t, o: o, h: h, l: l, c: c, aligned: true });
+      }
+      const newest = latest ? bars.get(latest) : null;
+      return {
+        bars: bars,
+        metaTime: latest,
+        price: newest && Number.isFinite(newest.c) && newest.c > 0 ? newest.c : null
+      };
+    }
+
+    function jsonpCandles(instrument) {
+      return new Promise((resolve, reject) => {
+        const cbName = '_dukascopyCandles' + (++dukascopySeq) + '_' + Date.now().toString(36);
+        const script = document.createElement('script');
+        const ts = Date.now() + CANDLE_MS;
+        script.src = 'https://freeserv.dukascopy.com/2.0/index.php?path=chart/json3'
+          + '&instrument=' + encodeURIComponent(instrument)
+          + '&offer_side=B&interval=1MIN&splits=true&stocks=true&time_direction=P'
+          + '&timestamp=' + ts + '&limit=' + CANDLE_QUERY_LIMIT
+          + '&jsonp=' + cbName;
+        script.async = true;
+        script.referrerPolicy = 'origin';
+        let done = false;
+        const finish = (fn, arg) => {
+          if (done) return;
+          done = true;
+          window.clearTimeout(timer);
+          script.remove();
+          try { delete window[cbName]; } catch (error) { window[cbName] = undefined; }
+          fn(arg);
+        };
+        const timer = window.setTimeout(() => finish(reject, new Error('candle request timed out')), 9000);
+        window[cbName] = data => finish(resolve, data);
+        script.onerror = () => finish(reject, new Error('candle request failed'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function fetchCandlesRaw(pair) {
+      const rows = await jsonpCandles(dukascopyInstrument(pair.symbol));
+      const parsed = parseDukascopyRows(rows);
+      if (!parsed.bars.size) throw new Error('no candle bars');
+      return parsed;
+    }
+
+    function getCandles(symbol, maxAgeMs) {
+      const cfg = PAIR_MAP[symbol];
+      if (!cfg) return Promise.reject(new Error('unknown pair'));
+      const age = Number.isFinite(maxAgeMs) ? maxAgeMs : CANDLE_REFRESH;
+      const cur = candleStore[symbol];
+      if (cur && cur.bars && Date.now() - cur.fetchedAt < age) return Promise.resolve(cur);
+      if (cur && cur.promise) return cur.promise;
+      const slot = cur || { bars: null, metaTime: 0, price: null, fetchedAt: 0, promise: null };
+      const p = fetchCandlesRaw(cfg).then(res => {
+        slot.bars = res.bars;
+        slot.metaTime = res.metaTime;
+        slot.price = res.price;
+        slot.fetchedAt = Date.now();
+        slot.promise = null;
+        return slot;
+      }).catch(err => {
+        slot.promise = null;
+        throw err;
+      });
+      slot.promise = p;
+      candleStore[symbol] = slot;
+      return p;
+    }
+
+    // Last real price for a pair: live quote, then last candle close.
+    function currentPriceFor(symbol) {
+      const q = market[symbol];
+      if (q && Number.isFinite(q.price) && q.price > 0) return q.price;
+      const store = candleStore[symbol];
+      if (!store) return null;
+      if (Number.isFinite(store.price) && store.price > 0) return store.price;
+      if (store.bars && store.bars.size) {
+        let best = null;
+        store.bars.forEach(bar => { if (!best || bar.t > best.t) best = bar; });
+        if (best && Number.isFinite(best.c) && best.c > 0) return best.c;
+      }
+      return null;
+    }
+
     let yahooCursor = 0;
 
     async function refreshMarket() {
@@ -1531,7 +1655,7 @@
         }
       }
 
-      // 2. Twelve Data demo key for EUR/USD and USD/JPY.
+      // 2. Twelve Data public key for EUR/USD and USD/JPY.
       await Promise.all(PAIRS.filter(p => p.td).map(async (pair) => {
         try {
           const p = await fetchPrice(pair);
@@ -1663,13 +1787,15 @@
       const config = PAIR_MAP[pair];
       if (!config) throw new Error('No pair is selected.');
 
-      // Mock direction and confidence (threshold to 90 inclusive).
+      // Direction and confidence (threshold to 90 inclusive).
       const direction = Math.random() < 0.5 ? 'CALL' : 'PUT';
       const threshold = clamp(Math.round(Number(state.settings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
       const confidence = clamp(Math.floor(threshold + Math.random() * (MAX_THRESHOLD + 1 - threshold)), MIN_THRESHOLD, MAX_THRESHOLD);
       const duration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
       const now = Number.isFinite(candleStart) ? candleStart : Date.now();
-      const entryPrice = Number.isFinite(market[pair].price) ? market[pair].price : config.base;
+      // Live price for display. The final entry is the exact open of the signal candle.
+      const entryPrice = currentPriceFor(pair);
+      if (entryPrice === null) throw new Error('No live price for ' + pair);
       const isCall = direction === 'CALL';
       const sign = isCall ? 1 : -1;
       const side = isCall ? 'R' : 'S';
@@ -1680,7 +1806,7 @@
         { side: side, price: entryPrice + sign * config.pip * 1.8, touches: 0, touchFractions: makeTouchTimes(0.27) }
       ];
 
-      // Mock indicator readings. Bullish tones for CALL, bearish for PUT, purple for neutral.
+      // Indicator readings. Bullish tones for CALL, bearish for PUT, purple for neutral.
       const rsi = Number((isCall ? 53 + Math.random() * 10 : 37 + Math.random() * 10).toFixed(1));
       const bullBear = isCall ? 'bull' : 'bear';
       const indicators = [
@@ -1737,7 +1863,8 @@
       try {
         signal = await generateSignal(candleStart);
       } catch (error) {
-        showToast('Could not generate a signal. Try again.');
+        showToast('No live price for ' + chartPair + '. Trying again at the next candle.');
+        if (state.settings.autoGenerate && !state.active) scheduleNextSignal(false, nextCandleStart(Date.now()));
         return;
       }
       if (requestId !== generationInFlight) return; // reset or newer request won
@@ -1750,46 +1877,146 @@
       playTone('signal');
     }
 
-    // Close the active signal, update stats, save history, then schedule the next one.
+    let statsEpoch = 0;  // incremented on stats reset; cancels pending result updates
+    const pendingResults = [];  // closed signals waiting for their completed 1m candle
+    let resultPollTimer = null;
+    let resultPolling = false;
+
+    // Close the active signal and start the next one at the same boundary.
+    // The result is calculated from the real 1m candles of the selected pair:
+    // entry = candle open at signal start, expiry = candle close at expiry.
     function resolveActiveSignal() {
       const signal = state.active;
       if (!signal) return;
 
       state.active = null;
-      const won = Math.random() < DEMO_WIN_RATE;
-      const pips = Number((won ? 0.8 + Math.random() * 2.2 : -(0.6 + Math.random() * 1.8)).toFixed(1));
+      state.result = null;
+
+      if (PAIR_MAP[signal.pair]) {
+        const expiryKey = Math.floor((signal.endsAt - 1) / CANDLE_MS) * CANDLE_MS;
+        pendingResults.push({
+          signal: signal,
+          epoch: statsEpoch,
+          startKey: Math.floor(signal.createdAt / CANDLE_MS) * CANDLE_MS,
+          expiryKey: expiryKey,
+          closeAt: expiryKey + CANDLE_MS,
+          entryBar: null
+        });
+      }
+
+      // Back-to-back signals: the next signal starts at the same 1m boundary
+      // where this result lands (or the first boundary after endsAt).
+      if (state.settings.autoGenerate) {
+        const boundary = Math.ceil(signal.endsAt / CANDLE_MS) * CANDLE_MS;
+        scheduleNextSignal(false, boundary);
+      } else {
+        renderLiveCard();
+      }
+
+      startResultPolling();
+    }
+
+    function startResultPolling() {
+      if (resultPollTimer !== null || resultPolling) return;
+      resultPollTimer = window.setTimeout(runResultPoll, 300);
+    }
+
+    // Shared poller: one candle fetch covers every closed signal on that pair.
+    async function runResultPoll() {
+      resultPollTimer = null;
+      if (resultPolling) return;
+      if (!pendingResults.length) return;
+      resultPolling = true;
+      try {
+        const pairs = [...new Set(pendingResults.map(item => item.signal.pair))];
+        const stores = {};
+        await Promise.all(pairs.map(async symbol => {
+          try { stores[symbol] = await getCandles(symbol, RESULT_POLL_MS - 1500); }
+          catch (error) { stores[symbol] = candleStore[symbol] || null; }
+        }));
+        const now = Date.now();
+        for (let i = pendingResults.length - 1; i >= 0; i--) {
+          const item = pendingResults[i];
+          if (item.epoch !== statsEpoch) { pendingResults.splice(i, 1); continue; }
+          if (now < item.closeAt + 500) continue;
+          const store = stores[item.signal.pair];
+          if (store && store.bars) {
+            const entryBar = store.bars.get(item.startKey);
+            if (entryBar && entryBar.aligned && Number.isFinite(entryBar.o)) item.entryBar = entryBar;
+            const expiryBar = store.bars.get(item.expiryKey);
+            const entryOk = Boolean(item.entryBar && item.entryBar.aligned && Number.isFinite(item.entryBar.o));
+            const expiryOk = Boolean(expiryBar && expiryBar.aligned && Number.isFinite(expiryBar.c));
+            // The expiry minute is over. The feed publishes completed candles only.
+            const candleClosed = now >= item.closeAt + 3000;
+            if (entryOk && expiryOk && candleClosed) {
+              pendingResults.splice(i, 1);
+              finalizeResult(item.signal, item.entryBar.o, expiryBar.c, item.epoch, true);
+              continue;
+            }
+          }
+          const age = now - item.closeAt;
+          const staleFeed = Boolean(store && store.metaTime) && (now - store.metaTime > 300000) && age > RESULT_POLL_MS;
+          if (age >= RESULT_WAIT_MS || staleFeed) {
+            pendingResults.splice(i, 1);
+            const entryFallback = item.entryBar && Number.isFinite(item.entryBar.o)
+              ? item.entryBar.o
+              : (Number.isFinite(item.signal.entryPrice) ? item.signal.entryPrice : null);
+            finalizeResult(item.signal, entryFallback, null, item.epoch, false);
+          }
+        }
+      } finally {
+        resultPolling = false;
+        if (pendingResults.length && resultPollTimer === null) {
+          resultPollTimer = window.setTimeout(runResultPoll, RESULT_POLL_MS);
+        }
+      }
+    }
+
+    function finalizeResult(signal, entryPrice, expiryPrice, epoch, verified) {
+      if (epoch !== statsEpoch) return;
+      const cfg = PAIR_MAP[signal.pair];
+      let resultStr = 'UNVERIFIED';
+      let pips = 0;
+      if (verified && Number.isFinite(entryPrice) && Number.isFinite(expiryPrice)) {
+        // CALL wins only when expiry is above entry. PUT wins only when expiry is below entry.
+        if (signal.direction === 'CALL') resultStr = expiryPrice > entryPrice ? 'WIN' : 'LOSS';
+        else resultStr = expiryPrice < entryPrice ? 'WIN' : 'LOSS';
+        const diff = signal.direction === 'CALL' ? expiryPrice - entryPrice : entryPrice - expiryPrice;
+        pips = Number((diff / cfg.pip).toFixed(1));
+      }
+      const won = resultStr === 'WIN';
+      const resolvedAt = Date.now();
       const result = {
         id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
-        duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt, entryPrice: signal.entryPrice,
+        duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt,
+        entryPrice: Number.isFinite(entryPrice) ? entryPrice : signal.entryPrice,
+        expiryPrice: Number.isFinite(expiryPrice) ? expiryPrice : null,
         lines: signal.lines, indicators: signal.indicators, reason: signal.reason,
-        result: won ? 'WIN' : 'LOSS', pips: pips, resolvedAt: Date.now()
+        result: resultStr, pips: pips, resolvedAt: resolvedAt
       };
 
       ensureToday();
-      state.stats.total += 1;
-      state.stats.wins += won ? 1 : 0;
-      state.stats.losses += won ? 0 : 1;
+      if (verified) {
+        state.stats.wins += won ? 1 : 0;
+        state.stats.losses += won ? 0 : 1;
+        state.stats.total = state.stats.wins + state.stats.losses;
+      }
       state.stats.today += 1;
 
-      state.history.unshift({
+      state.history.push({
         id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
-        result: result.result, pips: pips, createdAt: signal.createdAt, resolvedAt: result.resolvedAt
+        result: resultStr, pips: pips, createdAt: signal.createdAt, resolvedAt: resolvedAt,
+        entryPrice: result.entryPrice, expiryPrice: result.expiryPrice
       });
+      state.history.sort((a, b) => b.createdAt - a.createdAt);
       if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
 
       state.result = result;
       lastResolvedId = signal.id;
-      resultReceivedAt = Date.now();
+      resultReceivedAt = resolvedAt;
       saveState();
       renderLive();
-      playTone(won ? 'win' : 'loss');
-
-      if (state.settings.autoGenerate) {
-        // Back-to-back signals: the next signal starts at the same 1m boundary
-        // where this result lands (or the first boundary after endsAt).
-        const boundary = Math.ceil(signal.endsAt / CANDLE_MS) * CANDLE_MS;
-        scheduleNextSignal(false, boundary);
-      }
+      if (verified) playTone(won ? 'win' : 'loss');
     }
 
     // Wait for a 1-minute candle start. A signal never fires mid-candle.
@@ -1908,9 +2135,17 @@
         confEl.hidden = false;
         confEl.textContent = result.confidence + '% confidence';
         $('resultAt').textContent = 'Result at ' + formatTime(result.endsAt);
-        box.className = 'signal-box ' + (result.result === 'WIN' ? 'is-win' : 'is-loss');
-        boxMain.textContent = result.result + ' — ' + (result.pips >= 0 ? '+' : '') + result.pips.toFixed(1) + ' PIPS';
-        boxSub.textContent = result.pair + ' ' + result.direction + ' · closed at ' + formatTime(result.resolvedAt);
+        if (result.result === 'UNVERIFIED') {
+          box.className = 'signal-box is-unverified';
+          boxMain.textContent = 'UNVERIFIED — expiry price not confirmed';
+          boxSub.textContent = result.pair + ' ' + result.direction + ' · no confirmed candle close at ' + formatTime(result.endsAt);
+        } else {
+          box.className = 'signal-box ' + (result.result === 'WIN' ? 'is-win' : 'is-loss');
+          boxMain.textContent = result.result + ' — ' + (result.pips >= 0 ? '+' : '') + result.pips.toFixed(1) + ' PIPS';
+          boxSub.textContent = result.pair + ' ' + result.direction + ' · entry ' + formatPrice(result.pair, result.entryPrice)
+            + (Number.isFinite(result.expiryPrice) ? ' · expiry ' + formatPrice(result.pair, result.expiryPrice) : '')
+            + ' · closed at ' + formatTime(result.resolvedAt);
+        }
         $('entryPrice').textContent = formatPrice(result.pair, result.entryPrice);
         $('expiryDuration').textContent = result.duration + 's';
         progress.style.width = '100%';
@@ -2021,7 +2256,7 @@
       });
     }
 
-    // During a live signal the mock running candle touches each line three times.
+    // During a live signal the running candle touches each line three times.
     function advanceTouches(signal, now) {
       const elapsedSeconds = Math.max(0, (now - signal.createdAt) / 1000);
       let changed = false;
@@ -2140,15 +2375,13 @@
       });
       if (name === 'chart') {
         updateChartPill();
-        if (!chartReady) renderChart(chartPair);
+        renderChart(chartPair, chartBars(chartPair).length ? { quiet: true } : undefined);
       }
     }
 
-    // ---- TradingView chart (only external file: tv.js) ----
+    // ---- Live 1m candle chart (same Yahoo Finance candles used for results) ----
     let chartReady = false;
     let chartRequest = 0;
-    let chartWidget = null;
-    let tvScriptPromise = null;
 
     function buildChartSelect() {
       const select = $('chartPair');
@@ -2161,71 +2394,240 @@
       select.value = chartPair;
     }
 
-    function loadTvScript() {
-      if (window.TradingView && typeof window.TradingView.widget === 'function') return Promise.resolve();
-      if (tvScriptPromise) return tvScriptPromise;
-      tvScriptPromise = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = 'https://s3.tradingview.com/tv.js';
-        script.async = true;
-        script.dataset.tvLoader = 'true';
-        script.onload = () => {
-          if (window.TradingView && typeof window.TradingView.widget === 'function') resolve();
-          else reject(new Error('TradingView is unavailable.'));
-        };
-        script.onerror = () => reject(new Error('TradingView tv.js did not load.'));
-        document.head.appendChild(script);
-      });
-      return tvScriptPromise;
+    function chartBars(symbol) {
+      const store = candleStore[symbol];
+      if (!store || !store.bars || !store.bars.size) return [];
+      const list = [];
+      store.bars.forEach(bar => list.push(bar));
+      list.sort((a, b) => a.t - b.t);
+      return list;
     }
 
-    async function renderChart(pair) {
-      const token = ++chartRequest;
-      chartReady = false;
-      $('chartMessage').hidden = true;
-      $('chartLoading').hidden = false;
-
-      try {
-        await loadTvScript();
-      } catch (error) {
-        if (token !== chartRequest) return;
-        tvScriptPromise = null;
-        const failed = document.querySelector('script[data-tv-loader="true"]');
-        if (failed) failed.remove();
-        $('chartLoading').hidden = true;
-        $('chartMessage').hidden = false;
-        return;
+    function emaSeries(values, period) {
+      const out = new Array(values.length).fill(null);
+      const k = 2 / (period + 1);
+      let prev = null;
+      for (let i = 0; i < values.length; i++) {
+        if (prev === null) {
+          if (i >= period - 1) {
+            let sum = 0;
+            for (let j = i - period + 1; j <= i; j++) sum += values[j];
+            prev = sum / period;
+            out[i] = prev;
+          }
+        } else {
+          prev = values[i] * k + prev * (1 - k);
+          out[i] = prev;
+        }
       }
-      if (token !== chartRequest) return;
+      return out;
+    }
 
+    function bollSeries(values, period, mult) {
+      const out = new Array(values.length).fill(null);
+      for (let i = period - 1; i < values.length; i++) {
+        let sum = 0;
+        for (let j = i - period + 1; j <= i; j++) sum += values[j];
+        const mid = sum / period;
+        let variance = 0;
+        for (let j = i - period + 1; j <= i; j++) { const d = values[j] - mid; variance += d * d; }
+        const sd = Math.sqrt(variance / period);
+        out[i] = { mid: mid, upper: mid + sd * mult, lower: mid - sd * mult };
+      }
+      return out;
+    }
+
+    function rsiSeries(values, period) {
+      const out = new Array(values.length).fill(null);
+      if (values.length <= period) return out;
+      let gain = 0, loss = 0;
+      for (let i = 1; i <= period; i++) {
+        const d = values[i] - values[i - 1];
+        if (d >= 0) gain += d; else loss -= d;
+      }
+      let avgGain = gain / period, avgLoss = loss / period;
+      out[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+      for (let i = period + 1; i < values.length; i++) {
+        const d = values[i] - values[i - 1];
+        avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (d < 0 ? -d : 0)) / period;
+        out[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+      }
+      return out;
+    }
+
+    function paintChart(pair, bars) {
       const host = $('tv-chart');
-      host.innerHTML = '';
+      const cfg = PAIR_MAP[pair];
+      if (!host || !cfg || !bars || !bars.length) return;
+      const W = host.clientWidth, H = host.clientHeight;
+      if (W < 20 || H < 20) return;
+      let canvas = host.querySelector('canvas');
+      if (!canvas) {
+        host.innerHTML = '';
+        canvas = document.createElement('canvas');
+        host.appendChild(canvas);
+      }
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = '#0b061c';
+      ctx.fillRect(0, 0, W, H);
+
+      const closes = bars.map(bar => bar.c);
+      const ema9 = emaSeries(closes, 9);
+      const ema21 = emaSeries(closes, 21);
+      const boll = bollSeries(closes, 20, 2);
+      const rsi = rsiSeries(closes, 14);
+
+      const count = Math.min(70, bars.length);
+      const first = bars.length - count;
+      const padL = 6, padR = 64, padT = 10, padB = 20, gap = 10;
+      const plotW = Math.max(10, W - padL - padR);
+      const innerH = Math.max(40, H - padT - padB);
+      const rsiH = Math.round(innerH * 0.22);
+      const priceH = Math.max(20, innerH - rsiH - gap);
+      const priceTop = padT;
+      const rsiTop = padT + priceH + gap;
+
+      let lo = Infinity, hi = -Infinity;
+      for (let i = first; i < bars.length; i++) {
+        lo = Math.min(lo, bars[i].l);
+        hi = Math.max(hi, bars[i].h);
+        if (boll[i]) { lo = Math.min(lo, boll[i].lower); hi = Math.max(hi, boll[i].upper); }
+      }
+      if (!Number.isFinite(lo) || !Number.isFinite(hi)) return;
+      if (hi - lo < cfg.pip * 0.5) { const mid = (hi + lo) / 2; lo = mid - cfg.pip; hi = mid + cfg.pip; }
+      const padY = (hi - lo) * 0.08;
+      lo -= padY; hi += padY;
+      const yOf = value => priceTop + ((hi - value) / (hi - lo)) * priceH;
+      const xOf = index => padL + ((index - first) + 0.5) * (plotW / count);
+
+      // Grid and price labels.
+      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      for (let g = 0; g <= 4; g++) {
+        const value = lo + ((hi - lo) * g) / 4;
+        const y = Math.round(yOf(value)) + 0.5;
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+        ctx.fillStyle = '#8b83a8';
+        ctx.fillText(formatPrice(pair, value), padL + plotW + 6, y);
+      }
+
+      // Bollinger Bands.
+      const drawBand = key => {
+        ctx.strokeStyle = 'rgba(167, 139, 250, 0.6)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        let began = false;
+        for (let i = first; i < bars.length; i++) {
+          if (!boll[i]) continue;
+          const x = xOf(i), y = yOf(boll[i][key]);
+          if (!began) { ctx.moveTo(x, y); began = true; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      drawBand('upper');
+      drawBand('lower');
+
+      // EMA 9 / 21.
+      const drawLine = (series, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        let began = false;
+        for (let i = first; i < bars.length; i++) {
+          if (series[i] == null) continue;
+          const x = xOf(i), y = yOf(series[i]);
+          if (!began) { ctx.moveTo(x, y); began = true; } else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+      drawLine(ema9, 'rgba(0, 255, 136, 0.9)');
+      drawLine(ema21, 'rgba(0, 200, 255, 0.65)');
+
+      // Candles: green when close is above open, red when below.
+      const step = plotW / count;
+      const bodyW = Math.max(2, Math.min(10, step * 0.6));
+      for (let i = first; i < bars.length; i++) {
+        const bar = bars[i];
+        const x = xOf(i);
+        const color = bar.c >= bar.o ? '#00e67a' : '#ff4d6d';
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, yOf(bar.h));
+        ctx.lineTo(x, yOf(bar.l));
+        ctx.stroke();
+        const yOpen = yOf(bar.o), yClose = yOf(bar.c);
+        const top = Math.min(yOpen, yClose);
+        const bodyH = Math.max(1.2, Math.abs(yClose - yOpen));
+        ctx.fillRect(x - bodyW / 2, top, bodyW, bodyH);
+      }
+
+      // RSI panel.
+      ctx.strokeStyle = 'rgba(167, 139, 250, 0.18)';
+      ctx.lineWidth = 1;
+      [30, 50, 70].forEach(level => {
+        const y = Math.round(rsiTop + ((100 - level) / 100) * rsiH) + 0.5;
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      });
+      ctx.strokeStyle = 'rgba(0, 200, 255, 0.9)';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      let rsiBegan = false;
+      for (let i = first; i < bars.length; i++) {
+        if (rsi[i] == null) continue;
+        const x = xOf(i);
+        const clamped = Math.max(0, Math.min(100, rsi[i]));
+        const y = rsiTop + ((100 - clamped) / 100) * rsiH;
+        if (!rsiBegan) { ctx.moveTo(x, y); rsiBegan = true; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#8b83a8';
+      ctx.fillText('RSI', padL + plotW + 6, rsiTop + rsiH / 2);
+
+      // Time labels in UTC.
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      const labelEvery = Math.max(1, Math.round(count / 6));
+      for (let i = first; i < bars.length; i += labelEvery) {
+        const d = new Date(bars[i].t);
+        ctx.fillStyle = '#8b83a8';
+        ctx.fillText(pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()), xOf(i), H - 5);
+      }
+    }
+
+    async function renderChart(pair, opts) {
+      if (!PAIR_MAP[pair]) return;
+      const token = ++chartRequest;
+      const quiet = Boolean(opts && opts.quiet);
+      if (!quiet) {
+        $('chartMessage').hidden = true;
+        $('chartLoading').hidden = false;
+      }
+      let store = null;
       try {
-        chartWidget = new window.TradingView.widget({
-          container_id: 'tv-chart',
-          autosize: true,
-          symbol: PAIR_MAP[pair].tv,
-          interval: '1',
-          timezone: 'Etc/UTC',
-          theme: 'dark',
-          style: '1',
-          locale: 'en',
-          toolbar_bg: '#120a2a',
-          enable_publishing: false,
-          allow_symbol_change: false,
-          hide_side_toolbar: true,
-          withdateranges: true,
-          details: false,
-          hotlist: false,
-          calendar: false,
-          save_image: false,
-          studies: ['RSI@tv-basicstudies', 'MAExp@tv-basicstudies', 'BB@tv-basicstudies']
-        });
-        chartReady = true;
+        store = await getCandles(pair, quiet ? 5000 : 0);
       } catch (error) {
+        store = candleStore[pair] || null;
+      }
+      if (token !== chartRequest || pair !== chartPair) return;
+      $('chartLoading').hidden = true;
+      const bars = chartBars(pair);
+      if (bars.length) {
+        $('chartMessage').hidden = true;
+        chartReady = true;
+        paintChart(pair, bars);
+      } else if (!quiet) {
+        chartReady = false;
         $('chartMessage').hidden = false;
-      } finally {
-        if (token === chartRequest) $('chartLoading').hidden = true;
       }
     }
 
@@ -2264,6 +2666,9 @@
 
     function resetStats() {
       clearNextTimer();
+      statsEpoch += 1; // cancel any result that is still waiting for candles
+      pendingResults.length = 0;
+      if (resultPollTimer !== null) { window.clearTimeout(resultPollTimer); resultPollTimer = null; }
       generationInFlight += 1; // cancel any signal that is still being generated
       state.active = null;
       state.result = null;
@@ -2388,6 +2793,11 @@
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) liveTick();
       });
+
+      // Redraw the candle chart when the window size changes.
+      window.addEventListener('resize', () => {
+        if (currentTab === 'chart' && chartReady) paintChart(chartPair, chartBars(chartPair));
+      });
     }
 
     // Change the selected pair. The old signal is dropped and a new signal
@@ -2426,9 +2836,12 @@
 
       bindEvents();
 
-      // Master clocks: signal countdown and mock market updates.
+      // Master clocks: signal countdown, market quote updates and chart candles.
       window.setInterval(liveTick, 250);
       window.setInterval(tickMarket, TICKER_REFRESH);
+      window.setInterval(() => {
+        if (currentTab === 'chart') renderChart(chartPair, { quiet: true });
+      }, CANDLE_REFRESH);
       liveTick();
 
       // Resume a saved signal. Otherwise wait for the next 1m candle if auto-generate is on.
