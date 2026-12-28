@@ -1,0 +1,34 @@
+name: Deploy standalone
+on:
+  push:
+    paths:
+      - .github/workflows/deploy-standalone.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and validate
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://vitamin-hydraulic-forward-fork.trycloudflare.com/index.html?deploy=real2" -o index.new.html
+          test "$(wc -c < index.new.html)" -eq 148361
+          echo "8b252978a2d13b982bc18056fd309607e25b89d8bd5cf68cf90fb44c7ff68bea  index.new.html" | sha256sum -c -
+          grep -q "dukascopy" index.new.html
+          grep -q "UNVERIFIED" index.new.html
+          test "$(grep -c "symbol: '" index.new.html)" -eq 86
+          test "$(grep -ci "otc" index.new.html)" -eq 0
+          ! grep -qi "simulated" index.new.html
+          mv index.new.html index.html
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Calculate results from live 1m candles and remove simulated feed"
+          git push origin main
