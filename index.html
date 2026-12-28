@@ -1038,7 +1038,7 @@
     const MIN_DURATION = 10, MAX_DURATION = 300;
     const MIN_THRESHOLD = 70, MAX_THRESHOLD = 90;
     const MAX_HISTORY = 100;
-    const NEXT_SIGNAL_DELAY = 3000;  // ms after a result before the next signal
+    const CANDLE_MS = 60000;  // one 1-minute candle
     const DEMO_WIN_RATE = 0.80;      // simulated win rate for this demo
     const TICKER_REFRESH = 5000;     // ms between mock price updates
 
@@ -1241,6 +1241,8 @@
     let chartPair = 'EURUSD';     // the selected pair. Every signal uses only this pair.
     let lastResolvedId = null;    // used to animate a newly closed history row
     let nextTimer = null;
+    let candleTargetAt = null;    // start time (ms) of the next 1m candle we wait for
+    let waitCardVisible = false;  // show the waiting countdown on the signal card
     let generationInFlight = 0;
     let resultReceivedAt = 0;
 
@@ -1655,7 +1657,7 @@
       return [start, start + 0.22, start + 0.44].map(fraction => clamp(fraction + (Math.random() - 0.5) * 0.03, 0.06, 0.90));
     }
 
-    async function generateSignal() {
+    async function generateSignal(candleStart) {
       // The signal always uses the pair selected in the pair dropdown.
       const pair = chartPair;
       const config = PAIR_MAP[pair];
@@ -1666,7 +1668,7 @@
       const threshold = clamp(Math.round(Number(state.settings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
       const confidence = clamp(Math.floor(threshold + Math.random() * (MAX_THRESHOLD + 1 - threshold)), MIN_THRESHOLD, MAX_THRESHOLD);
       const duration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
-      const now = Date.now();
+      const now = Number.isFinite(candleStart) ? candleStart : Date.now();
       const entryPrice = Number.isFinite(market[pair].price) ? market[pair].price : config.base;
       const isCall = direction === 'CALL';
       const sign = isCall ? 1 : -1;
@@ -1717,16 +1719,23 @@
         window.clearTimeout(nextTimer);
         nextTimer = null;
       }
+      candleTargetAt = null;
+      waitCardVisible = false;
     }
 
-    // Start a new signal. Safe to call from the timer or the manual button.
-    async function createNewSignal() {
+    // Start of the next 1-minute candle (exact minute boundary).
+    function nextCandleStart(now) {
+      return Math.floor(now / CANDLE_MS) * CANDLE_MS + CANDLE_MS;
+    }
+
+    // Start a new signal at a candle open. Safe to call from the timer or the manual button.
+    async function createNewSignal(candleStart) {
       if (state.active) return;
       clearNextTimer();
       const requestId = ++generationInFlight;
       let signal;
       try {
-        signal = await generateSignal();
+        signal = await generateSignal(candleStart);
       } catch (error) {
         showToast('Could not generate a signal. Try again.');
         return;
@@ -1778,20 +1787,55 @@
       if (state.settings.autoGenerate) scheduleNextSignal();
     }
 
-    function scheduleNextSignal() {
+    // Wait for the next 1-minute candle start. A signal never fires mid-candle.
+    function scheduleNextSignal(forceWaitCard) {
       clearNextTimer();
-      nextTimer = window.setTimeout(() => {
-        nextTimer = null;
-        if (state.active) return;
-        if (state.settings.autoGenerate) createNewSignal();
-      }, NEXT_SIGNAL_DELAY);
+      const now = Date.now();
+      const target = nextCandleStart(now);
+      candleTargetAt = target;
+      waitCardVisible = Boolean(forceWaitCard) || !state.result;
+      nextTimer = window.setTimeout(fireScheduledSignal, Math.max(0, target - now));
+      if (!state.active) renderLiveCard();
+    }
+
+    // Fire at the candle open. Entry is the candle open, expiry is at the candle close.
+    function fireScheduledSignal() {
+      if (state.active) return;
+      const target = candleTargetAt;
+      if (target === null) return;
+      const now = Date.now();
+      if (now < target) {
+        window.clearTimeout(nextTimer);
+        nextTimer = window.setTimeout(fireScheduledSignal, target - now);
+        return;
+      }
+      clearNextTimer();
+      createNewSignal(target);
+    }
+
+    // Waiting text with countdown to the next 1m candle start.
+    function paintWaiting(now) {
+      if (candleTargetAt === null || !waitCardVisible) return;
+      const remaining = Math.max(0, candleTargetAt - now);
+      $('signalBoxMain').textContent = 'Waiting for next 1m candle...';
+      $('signalBoxSub').textContent = 'Next signal in ' + formatCountdown(remaining);
+      $('resultAt').textContent = 'Next candle at ' + formatTime(candleTargetAt, true);
     }
 
     // Master clock. Runs 4 times per second and resolves exactly once at endsAt.
     function liveTick() {
       const signal = state.active;
-      if (!signal) return;
       const now = Date.now();
+      if (!signal) {
+        if (candleTargetAt !== null) {
+          if (now >= candleTargetAt) {
+            fireScheduledSignal();
+          } else {
+            paintWaiting(now);
+          }
+        }
+        return;
+      }
       if (now >= signal.endsAt) {
         resolveActiveSignal();
         return;
@@ -1866,15 +1910,16 @@
         return;
       }
 
-      // Standby: only visible when auto-generate is off and no signal exists yet.
+      // Standby: waiting for the next 1m candle start, or auto signals paused.
       const autoOn = state.settings.autoGenerate;
+      const waiting = candleTargetAt !== null && waitCardVisible;
       pairEl.textContent = 'STANDBY';
       dirEl.hidden = true;
       confEl.hidden = true;
-      $('resultAt').textContent = autoOn ? 'Starting signal…' : 'Auto signals paused';
+      $('resultAt').textContent = waiting ? 'Next candle at ' + formatTime(candleTargetAt, true) : (autoOn ? 'Starting signal…' : 'Auto signals paused');
       box.className = 'signal-box is-idle';
-      boxMain.textContent = autoOn ? 'PREPARING SIGNAL…' : 'AUTO SIGNALS PAUSED';
-      boxSub.textContent = autoOn ? 'The next setup is loading.' : 'Turn on auto-generate in Settings, or start a signal below.';
+      boxMain.textContent = waiting ? 'Waiting for next 1m candle...' : (autoOn ? 'PREPARING SIGNAL…' : 'AUTO SIGNALS PAUSED');
+      boxSub.textContent = waiting ? 'Next signal in ' + formatCountdown(candleTargetAt - Date.now()) : (autoOn ? 'The next setup is loading.' : 'Turn on auto-generate in Settings, or start a signal below.');
       $('entryPrice').textContent = '—';
       $('expiryDuration').textContent = state.settings.duration + 's';
       progress.style.width = '0%';
@@ -2218,7 +2263,7 @@
       saveState();
       renderLive();
       showToast('Stats reset.');
-      if (state.settings.autoGenerate) createNewSignal();
+      if (state.settings.autoGenerate) scheduleNextSignal();
     }
 
     /* ================================================================
@@ -2252,7 +2297,7 @@
 
       // Manual generate / next signal button.
       $('manualSignalBtn').addEventListener('click', () => {
-        if (!state.active) createNewSignal();
+        if (!state.active) scheduleNextSignal(true);
       });
 
       // Chart controls. The selected pair is also the signal pair.
@@ -2294,9 +2339,10 @@
         state.settings.autoGenerate = event.target.checked;
         saveState();
         if (state.settings.autoGenerate) {
-          if (!state.active) createNewSignal();
+          if (!state.active) scheduleNextSignal();
         } else {
           clearNextTimer();
+          if (!state.active) renderLiveCard();
         }
       });
 
@@ -2346,7 +2392,7 @@
       lastResolvedId = null;
       saveState();
       renderLive();
-      if (state.settings.autoGenerate) createNewSignal();
+      if (state.settings.autoGenerate) scheduleNextSignal();
     }
 
     function init() {
@@ -2375,9 +2421,9 @@
       window.setInterval(tickMarket, TICKER_REFRESH);
       liveTick();
 
-      // Resume a saved signal. Otherwise start one if auto-generate is on.
+      // Resume a saved signal. Otherwise wait for the next 1m candle if auto-generate is on.
       if (!state.active) {
-        if (state.settings.autoGenerate) createNewSignal();
+        if (state.settings.autoGenerate) scheduleNextSignal();
       }
     }
 
