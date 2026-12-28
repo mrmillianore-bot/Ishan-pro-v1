@@ -1,0 +1,26 @@
+name: deploy-standalone
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-standalone.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download panel
+        run: |
+          curl -fsSL 'https://scale-rapid-beans-tolerance.trycloudflare.com/index.html' -o index.html
+          wc -c index.html
+          test $(wc -c < index.html) -ge 125000
+          grep -q 'NZDUSD-OTC' index.html
+      - name: Commit
+        run: |
+          git config user.name 'github-actions'
+          git config user.email 'actions@github.com'
+          git add index.html
+          git commit -m 'Add all Binomo currency pairs and standalone price feed' || echo 'no change'
+          git push
