@@ -1,0 +1,30 @@
+name: Deploy standalone panel
+permissions:
+  contents: write
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch updated index.html from tunnel
+        run: |
+          curl -fsSL -H "Bypass-Tunnel-Reminder: true" "https://hip-heads-tease-98ft.loca.lt/index.html" -o index.html
+          ls -l index.html
+          sha256sum index.html
+      - name: Guard checks
+        run: |
+          test "$(wc -c < index.html)" -gt 100000
+          ! grep -qi "dukascopy" index.html
+          ! grep -q "127.0.0.1" index.html
+          ! grep -q "localhost" index.html
+      - name: Commit and push
+        run: |
+          git config user.name "mrmillianore-bot"
+          git config user.email "mrmillianore@gmail.com"
+          git add index.html
+          git commit -m "Debug indicators, PSAR, candle-aligned expiry, WIN/LOSS fix" || echo "nothing to commit"
+          git push
