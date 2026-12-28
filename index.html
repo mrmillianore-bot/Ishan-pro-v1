@@ -1060,9 +1060,6 @@
       { symbol: 'USDCZK', label: 'US Dollar / Czech Koruna', base: 23.4, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:USDCZK', yahoo: 'USDCZK=X' },
       { symbol: 'SEKJPY', label: 'Swedish Krona / Japanese Yen', base: 13.88991, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:SEKJPY', yahoo: 'SEKJPY=X' },
       { symbol: 'USDMXN', label: 'US Dollar / Mexican Peso', base: 17.0, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDMXN', yahoo: 'USDMXN=X' },
-      { symbol: 'NZDUSD-OTC', label: 'New Zealand Dollar / US Dollar (OTC)', base: 0.604, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDUSD', yahoo: 'NZDUSD=X', otc: true },
-      { symbol: 'USDCAD-OTC', label: 'US Dollar / Canadian Dollar (OTC)', base: 1.36, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCAD', yahoo: 'USDCAD=X', otc: true },
-      { symbol: 'EURGBP-OTC', label: 'Euro / British Pound (OTC)', base: 0.85433, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURGBP', yahoo: 'EURGBP=X', otc: true },
       { symbol: 'NZDDKK', label: 'New Zealand Dollar / Danish Krone', base: 4.1676, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDDKK', yahoo: 'NZDDKK=X' },
       { symbol: 'NZDCAD', label: 'New Zealand Dollar / Canadian Dollar', base: 0.82144, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDCAD', yahoo: 'NZDCAD=X' },
       { symbol: 'NZDCHF', label: 'New Zealand Dollar / Swiss Franc', base: 0.53394, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDCHF', yahoo: 'NZDCHF=X' },
@@ -1549,7 +1546,7 @@
         try {
           const rates = await fetchUsdRates();
           for (const pair of missing) {
-            if (pair.otc || pair.symbol.length !== 6) continue;
+            if (pair.symbol.length !== 6) continue;
             const b = pair.symbol.slice(0, 3), q2 = pair.symbol.slice(3, 6);
             const rb = rates[b], rq = rates[q2];
             if (Number.isFinite(rb) && Number.isFinite(rq) && rb > 0) {
