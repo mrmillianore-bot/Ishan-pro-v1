@@ -1784,14 +1784,23 @@
       renderLive();
       playTone(won ? 'win' : 'loss');
 
-      if (state.settings.autoGenerate) scheduleNextSignal();
+      if (state.settings.autoGenerate) {
+        // Back-to-back signals: the next signal starts at the same 1m boundary
+        // where this result lands (or the first boundary after endsAt).
+        const boundary = Math.ceil(signal.endsAt / CANDLE_MS) * CANDLE_MS;
+        scheduleNextSignal(false, boundary);
+      }
     }
 
-    // Wait for the next 1-minute candle start. A signal never fires mid-candle.
-    function scheduleNextSignal(forceWaitCard) {
+    // Wait for a 1-minute candle start. A signal never fires mid-candle.
+    // targetAt: exact boundary to use (for example the result boundary).
+    function scheduleNextSignal(forceWaitCard, targetAt) {
       clearNextTimer();
       const now = Date.now();
-      const target = nextCandleStart(now);
+      let target = Number.isFinite(targetAt) ? targetAt : nextCandleStart(now);
+      // If that boundary is already more than one candle old (for example the
+      // tab was in the background), wait for the next 1m candle instead.
+      if (target <= now - CANDLE_MS) target = nextCandleStart(now);
       candleTargetAt = target;
       waitCardVisible = Boolean(forceWaitCard) || !state.result;
       nextTimer = window.setTimeout(fireScheduledSignal, Math.max(0, target - now));
@@ -1812,6 +1821,7 @@
       clearNextTimer();
       createNewSignal(target);
     }
+
 
     // Waiting text with countdown to the next 1m candle start.
     function paintWaiting(now) {
