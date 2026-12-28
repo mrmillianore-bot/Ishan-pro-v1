@@ -2,8 +2,6 @@ name: Deploy standalone panel
 permissions:
   contents: write
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 jobs:
   deploy:
@@ -12,19 +10,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch updated index.html from tunnel
         run: |
-          curl -fsSL -H "Bypass-Tunnel-Reminder: true" "https://hip-heads-tease-98ft.loca.lt/index.html" -o index.html
-          ls -l index.html
-          sha256sum index.html
+          curl -fsSL -H "Bypass-Tunnel-Reminder: true" "https://hip-heads-tease-98ft.loca.lt/index.html" -o /tmp/index.html.new
+          ls -l /tmp/index.html.new
+          sha256sum /tmp/index.html.new
       - name: Guard checks
         run: |
-          test "$(wc -c < index.html)" -gt 100000
-          ! grep -qi "dukascopy" index.html
-          ! grep -q "127.0.0.1" index.html
-          ! grep -q "localhost" index.html
+          test "$(wc -c < /tmp/index.html.new)" -gt 100000
+          ! grep -qi "dukascopy" /tmp/index.html.new
+          ! grep -q "127.0.0.1" /tmp/index.html.new
+          ! grep -q "localhost" /tmp/index.html.new
       - name: Commit and push
         run: |
           git config user.name "mrmillianore-bot"
           git config user.email "mrmillianore@gmail.com"
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/index.html.new index.html
           git add index.html
           git commit -m "Debug indicators, PSAR, candle-aligned expiry, WIN/LOSS fix" || echo "nothing to commit"
           git push
