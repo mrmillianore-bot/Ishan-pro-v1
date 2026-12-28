@@ -1043,19 +1043,95 @@
     const TICKER_REFRESH = 5000;     // ms between mock price updates
 
     const PAIRS = [
-      { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.08425, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURUSD' },
-      { symbol: 'GBPUSD', label: 'British Pound / US Dollar', base: 1.27150, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPUSD' },
-      { symbol: 'USDJPY', label: 'US Dollar / Japanese Yen', base: 151.420, decimals: 3, pip: 0.01, volatility: 0.00040, tv: 'FX:USDJPY' },
-      { symbol: 'AUDUSD', label: 'Australian Dollar / US Dollar', base: 0.65840, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDUSD' },
-      { symbol: 'USDCAD', label: 'US Dollar / Canadian Dollar', base: 1.36250, decimals: 5, pip: 0.0001, volatility: 0.00040, tv: 'FX:USDCAD' },
-      { symbol: 'USDCHF', label: 'US Dollar / Swiss Franc', base: 0.88420, decimals: 5, pip: 0.0001, volatility: 0.00040, tv: 'FX:USDCHF' },
-      { symbol: 'NZDUSD', label: 'New Zealand Dollar / US Dollar', base: 0.60410, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDUSD' },
-      { symbol: 'EURGBP', label: 'Euro / British Pound', base: 0.85270, decimals: 5, pip: 0.0001, volatility: 0.00035, tv: 'FX:EURGBP' },
-      { symbol: 'EURJPY', label: 'Euro / Japanese Yen', base: 164.250, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:EURJPY' },
-      { symbol: 'GBPJPY', label: 'British Pound / Japanese Yen', base: 192.050, decimals: 3, pip: 0.01, volatility: 0.00055, tv: 'FX:GBPJPY' },
-      { symbol: 'AUDJPY', label: 'Australian Dollar / Japanese Yen', base: 99.700, decimals: 3, pip: 0.01, volatility: 0.00050, tv: 'FX:AUDJPY' },
-      { symbol: 'XAUUSD', label: 'Gold', base: 2358.40, decimals: 2, pip: 0.10, volatility: 0.00070, tv: 'OANDA:XAUUSD' },
-      { symbol: 'XAGUSD', label: 'Silver', base: 28.650, decimals: 3, pip: 0.01, volatility: 0.00080, tv: 'OANDA:XAGUSD' }
+      { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.085, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURUSD', yahoo: 'EURUSD=X', td: 'EUR/USD' },
+      { symbol: 'GBPUSD', label: 'British Pound / US Dollar', base: 1.27, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPUSD', yahoo: 'GBPUSD=X' },
+      { symbol: 'USDJPY', label: 'US Dollar / Japanese Yen', base: 151.4, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:USDJPY', yahoo: 'USDJPY=X', td: 'USD/JPY' },
+      { symbol: 'AUDUSD', label: 'Australian Dollar / US Dollar', base: 0.658, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDUSD', yahoo: 'AUDUSD=X' },
+      { symbol: 'USDCAD', label: 'US Dollar / Canadian Dollar', base: 1.36, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCAD', yahoo: 'USDCAD=X' },
+      { symbol: 'USDCHF', label: 'US Dollar / Swiss Franc', base: 0.884, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCHF', yahoo: 'USDCHF=X' },
+      { symbol: 'NZDUSD', label: 'New Zealand Dollar / US Dollar', base: 0.604, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDUSD', yahoo: 'NZDUSD=X' },
+      { symbol: 'EURGBP', label: 'Euro / British Pound', base: 0.85433, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURGBP', yahoo: 'EURGBP=X' },
+      { symbol: 'EURJPY', label: 'Euro / Japanese Yen', base: 164.269, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:EURJPY', yahoo: 'EURJPY=X' },
+      { symbol: 'GBPJPY', label: 'British Pound / Japanese Yen', base: 192.278, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:GBPJPY', yahoo: 'GBPJPY=X' },
+      { symbol: 'AUDJPY', label: 'Australian Dollar / Japanese Yen', base: 99.6212, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:AUDJPY', yahoo: 'AUDJPY=X' },
+      { symbol: 'EURSEK', label: 'Euro / Swedish Krona', base: 11.8265, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURSEK', yahoo: 'EURSEK=X' },
+      { symbol: 'USDZAR', label: 'US Dollar / South African Rand', base: 18.7, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDZAR', yahoo: 'USDZAR=X' },
+      { symbol: 'USDPLN', label: 'US Dollar / Polish Zloty', base: 4.0, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDPLN', yahoo: 'USDPLN=X' },
+      { symbol: 'USDCZK', label: 'US Dollar / Czech Koruna', base: 23.4, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:USDCZK', yahoo: 'USDCZK=X' },
+      { symbol: 'SEKJPY', label: 'Swedish Krona / Japanese Yen', base: 13.88991, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:SEKJPY', yahoo: 'SEKJPY=X' },
+      { symbol: 'USDMXN', label: 'US Dollar / Mexican Peso', base: 17.0, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDMXN', yahoo: 'USDMXN=X' },
+      { symbol: 'NZDUSD-OTC', label: 'New Zealand Dollar / US Dollar (OTC)', base: 0.604, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDUSD', yahoo: 'NZDUSD=X', otc: true },
+      { symbol: 'USDCAD-OTC', label: 'US Dollar / Canadian Dollar (OTC)', base: 1.36, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCAD', yahoo: 'USDCAD=X', otc: true },
+      { symbol: 'EURGBP-OTC', label: 'Euro / British Pound (OTC)', base: 0.85433, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURGBP', yahoo: 'EURGBP=X', otc: true },
+      { symbol: 'NZDDKK', label: 'New Zealand Dollar / Danish Krone', base: 4.1676, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDDKK', yahoo: 'NZDDKK=X' },
+      { symbol: 'NZDCAD', label: 'New Zealand Dollar / Canadian Dollar', base: 0.82144, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDCAD', yahoo: 'NZDCAD=X' },
+      { symbol: 'NZDCHF', label: 'New Zealand Dollar / Swiss Franc', base: 0.53394, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDCHF', yahoo: 'NZDCHF=X' },
+      { symbol: 'NZDSGD', label: 'New Zealand Dollar / Singapore Dollar', base: 0.80936, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDSGD', yahoo: 'NZDSGD=X' },
+      { symbol: 'NZDHUF', label: 'New Zealand Dollar / Hungarian Forint', base: 217.44, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:NZDHUF', yahoo: 'NZDHUF=X' },
+      { symbol: 'NZDNOK', label: 'New Zealand Dollar / Norwegian Krone', base: 6.4024, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDNOK', yahoo: 'NZDNOK=X' },
+      { symbol: 'NZDSEK', label: 'New Zealand Dollar / Swedish Krona', base: 6.5836, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDSEK', yahoo: 'NZDSEK=X' },
+      { symbol: 'AUDCHF', label: 'Australian Dollar / Swiss Franc', base: 0.58167, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDCHF', yahoo: 'AUDCHF=X' },
+      { symbol: 'GBPCAD', label: 'British Pound / Canadian Dollar', base: 1.7272, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPCAD', yahoo: 'GBPCAD=X' },
+      { symbol: 'CHFPLN', label: 'Swiss Franc / Polish Zloty', base: 4.52489, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFPLN', yahoo: 'CHFPLN=X' },
+      { symbol: 'AUDHUF', label: 'Australian Dollar / Hungarian Forint', base: 236.88, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:AUDHUF', yahoo: 'AUDHUF=X' },
+      { symbol: 'EURNZD', label: 'Euro / New Zealand Dollar', base: 1.79636, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURNZD', yahoo: 'EURNZD=X' },
+      { symbol: 'EURZAR', label: 'Euro / South African Rand', base: 20.2895, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURZAR', yahoo: 'EURZAR=X' },
+      { symbol: 'AUDZAR', label: 'Australian Dollar / South African Rand', base: 12.3046, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDZAR', yahoo: 'AUDZAR=X' },
+      { symbol: 'GBPNZD', label: 'British Pound / New Zealand Dollar', base: 2.10265, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPNZD', yahoo: 'GBPNZD=X' },
+      { symbol: 'CHFHUF', label: 'Swiss Franc / Hungarian Forint', base: 407.23982, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:CHFHUF', yahoo: 'CHFHUF=X' },
+      { symbol: 'EURPLN', label: 'Euro / Polish Zloty', base: 4.34, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURPLN', yahoo: 'EURPLN=X' },
+      { symbol: 'GBPHUF', label: 'British Pound / Hungarian Forint', base: 457.2, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:GBPHUF', yahoo: 'GBPHUF=X' },
+      { symbol: 'ZARJPY', label: 'South African Rand / Japanese Yen', base: 8.09626, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:ZARJPY', yahoo: 'ZARJPY=X' },
+      { symbol: 'AUDNZD', label: 'Australian Dollar / New Zealand Dollar', base: 1.0894, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDNZD', yahoo: 'AUDNZD=X' },
+      { symbol: 'NZDJPY', label: 'New Zealand Dollar / Japanese Yen', base: 91.4456, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:NZDJPY', yahoo: 'NZDJPY=X' },
+      { symbol: 'EURMXN', label: 'Euro / Mexican Peso', base: 18.445, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURMXN', yahoo: 'EURMXN=X' },
+      { symbol: 'CHFJPY', label: 'Swiss Franc / Japanese Yen', base: 171.26697, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:CHFJPY', yahoo: 'CHFJPY=X' },
+      { symbol: 'AUDDKK', label: 'Australian Dollar / Danish Krone', base: 4.5402, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDDKK', yahoo: 'AUDDKK=X' },
+      { symbol: 'AUDSEK', label: 'Australian Dollar / Swedish Krona', base: 7.1722, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDSEK', yahoo: 'AUDSEK=X' },
+      { symbol: 'CADMXN', label: 'Canadian Dollar / Mexican Peso', base: 12.5, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADMXN', yahoo: 'CADMXN=X' },
+      { symbol: 'CADDKK', label: 'Canadian Dollar / Danish Krone', base: 5.07353, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADDKK', yahoo: 'CADDKK=X' },
+      { symbol: 'CADNOK', label: 'Canadian Dollar / Norwegian Krone', base: 7.79412, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADNOK', yahoo: 'CADNOK=X' },
+      { symbol: 'CADJPY', label: 'Canadian Dollar / Japanese Yen', base: 111.32353, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:CADJPY', yahoo: 'CADJPY=X' },
+      { symbol: 'CADSEK', label: 'Canadian Dollar / Swedish Krona', base: 8.01471, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADSEK', yahoo: 'CADSEK=X' },
+      { symbol: 'AUDSGD', label: 'Australian Dollar / Singapore Dollar', base: 0.88172, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDSGD', yahoo: 'AUDSGD=X' },
+      { symbol: 'AUDNOK', label: 'Australian Dollar / Norwegian Krone', base: 6.9748, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDNOK', yahoo: 'AUDNOK=X' },
+      { symbol: 'CHFDKK', label: 'Swiss Franc / Danish Krone', base: 7.80543, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFDKK', yahoo: 'CHFDKK=X' },
+      { symbol: 'CHFNOK', label: 'Swiss Franc / Norwegian Krone', base: 11.99095, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFNOK', yahoo: 'CHFNOK=X' },
+      { symbol: 'CADSGD', label: 'Canadian Dollar / Singapore Dollar', base: 0.98529, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADSGD', yahoo: 'CADSGD=X' },
+      { symbol: 'CHFSEK', label: 'Swiss Franc / Swedish Krona', base: 12.33032, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFSEK', yahoo: 'CHFSEK=X' },
+      { symbol: 'CHFSGD', label: 'Swiss Franc / Singapore Dollar', base: 1.51584, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFSGD', yahoo: 'CHFSGD=X' },
+      { symbol: 'EURSGD', label: 'Euro / Singapore Dollar', base: 1.4539, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURSGD', yahoo: 'EURSGD=X' },
+      { symbol: 'EURHUF', label: 'Euro / Hungarian Forint', base: 390.6, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:EURHUF', yahoo: 'EURHUF=X' },
+      { symbol: 'EURILS', label: 'Euro / Israeli Shekel', base: 4.0145, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURILS', yahoo: 'EURILS=X' },
+      { symbol: 'EURNOK', label: 'Euro / Norwegian Krone', base: 11.501, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURNOK', yahoo: 'EURNOK=X' },
+      { symbol: 'GBPMXN', label: 'British Pound / Mexican Peso', base: 21.59, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPMXN', yahoo: 'GBPMXN=X' },
+      { symbol: 'GBPPLN', label: 'British Pound / Polish Zloty', base: 5.08, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPPLN', yahoo: 'GBPPLN=X' },
+      { symbol: 'GBPTRY', label: 'British Pound / Turkish Lira', base: 40.894, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPTRY', yahoo: 'GBPTRY=X' },
+      { symbol: 'GBPHKD', label: 'British Pound / Hong Kong Dollar', base: 9.9314, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPHKD', yahoo: 'GBPHKD=X' },
+      { symbol: 'GBPNOK', label: 'British Pound / Norwegian Krone', base: 13.462, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPNOK', yahoo: 'GBPNOK=X' },
+      { symbol: 'GBPDKK', label: 'British Pound / Danish Krone', base: 8.763, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPDKK', yahoo: 'GBPDKK=X' },
+      { symbol: 'GBPCZK', label: 'British Pound / Czech Koruna', base: 29.718, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPCZK', yahoo: 'GBPCZK=X' },
+      { symbol: 'GBPSGD', label: 'British Pound / Singapore Dollar', base: 1.7018, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPSGD', yahoo: 'GBPSGD=X' },
+      { symbol: 'NOKJPY', label: 'Norwegian Krone / Japanese Yen', base: 14.28302, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:NOKJPY', yahoo: 'NOKJPY=X' },
+      { symbol: 'NOKSEK', label: 'Norwegian Krone / Swedish Krona', base: 1.0283, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NOKSEK', yahoo: 'NOKSEK=X' },
+      { symbol: 'USDHUF', label: 'US Dollar / Hungarian Forint', base: 360.0, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:USDHUF', yahoo: 'USDHUF=X' },
+      { symbol: 'USDSEK', label: 'US Dollar / Swedish Krona', base: 10.9, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDSEK', yahoo: 'USDSEK=X' },
+      { symbol: 'SGDJPY', label: 'Singapore Dollar / Japanese Yen', base: 112.98507, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:SGDJPY', yahoo: 'SGDJPY=X' },
+      { symbol: 'SGDHKD', label: 'Singapore Dollar / Hong Kong Dollar', base: 5.83582, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:SGDHKD', yahoo: 'SGDHKD=X' },
+      { symbol: 'USDILS', label: 'US Dollar / Israeli Shekel', base: 3.7, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:USDILS', yahoo: 'USDILS=X' },
+      { symbol: 'EURTRY', label: 'Euro / Turkish Lira', base: 34.937, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURTRY', yahoo: 'EURTRY=X' },
+      { symbol: 'USDTRY', label: 'US Dollar / Turkish Lira', base: 32.2, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDTRY', yahoo: 'USDTRY=X' },
+      { symbol: 'USDDKK', label: 'US Dollar / Danish Krone', base: 6.9, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDDKK', yahoo: 'USDDKK=X' },
+      { symbol: 'USDNOK', label: 'US Dollar / Norwegian Krone', base: 10.6, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDNOK', yahoo: 'USDNOK=X' },
+      { symbol: 'EURDKK', label: 'Euro / Danish Krone', base: 7.4865, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURDKK', yahoo: 'EURDKK=X' },
+      { symbol: 'EURCZK', label: 'Euro / Czech Koruna', base: 25.389, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURCZK', yahoo: 'EURCZK=X' },
+      { symbol: 'GBPCHF', label: 'British Pound / Swiss Franc', base: 1.12268, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPCHF', yahoo: 'GBPCHF=X' },
+      { symbol: 'CADCHF', label: 'Canadian Dollar / Swiss Franc', base: 0.65, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:CADCHF', yahoo: 'CADCHF=X' },
+      { symbol: 'USDSGD', label: 'US Dollar / Singapore Dollar', base: 1.34, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:USDSGD', yahoo: 'USDSGD=X' },
+      { symbol: 'USDHKD', label: 'US Dollar / Hong Kong Dollar', base: 7.82, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDHKD', yahoo: 'USDHKD=X' },
+      { symbol: 'USDCNH', label: 'US Dollar / Chinese Yuan Offshore', base: 7.24, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCNH', yahoo: 'USDCNH=X' },
+      { symbol: 'XAUUSD', label: 'Gold', base: 2358.4, decimals: 2, pip: 0.1, volatility: 0.0007, tv: 'OANDA:XAUUSD', yahoo: 'GC=F' },
+      { symbol: 'XAGUSD', label: 'Silver', base: 28.65, decimals: 3, pip: 0.01, volatility: 0.0008, tv: 'OANDA:XAGUSD', yahoo: 'SI=F' },
     ];
     const PAIR_MAP = Object.fromEntries(PAIRS.map(pair => [pair.symbol, pair]));
 
@@ -1303,49 +1379,124 @@
     }
 
     /* ================================================================
-       4. MOCK MARKET + TICKER
-       Replace this block with a live price feed when you connect an API.
+       4. LIVE MARKET + TICKER (standalone, browser only)
+       Twelve Data demo key for EUR/USD and USD/JPY, TradingView scanner
+       for the other FX pairs and metals, Yahoo Finance via public CORS
+       readers and a free rate table as fallbacks. All requests run in
+       the browser. A pair that cannot be fetched shows a dash.
        ================================================================ */
     const market = {};
     PAIRS.forEach(pair => {
-      market[pair.symbol] = { price: pair.base, open: pair.base, changePct: 0 };
+      market[pair.symbol] = { price: null, open: null, changePct: 0 };
     });
 
-    function yahooSymbol(sym) {
-      if (sym === 'XAUUSD') return 'GC=F';
-      if (sym === 'XAGUSD') return 'SI=F';
-      return sym + '=X';
+    async function fetchTimed(url, timeoutMs) {
+      const ctrl = new AbortController();
+      const timer = window.setTimeout(() => ctrl.abort(), timeoutMs);
+      return fetch(url, { signal: ctrl.signal, cache: 'no-store' }).finally(() => window.clearTimeout(timer));
     }
 
+    function setQuote(sym, price, open, changePct) {
+      const q = market[sym];
+      if (!q || !Number.isFinite(price) || price <= 0) return;
+      if (open == null || !Number.isFinite(open) || open <= 0) {
+        open = Number.isFinite(q.open) && q.open > 0 ? q.open : price;
+      }
+      q.open = open;
+      q.price = price;
+      q.changePct = (changePct != null && Number.isFinite(changePct)) ? changePct : (open > 0 ? ((price - open) / open) * 100 : 0);
+    }
+
+    function clearQuote(sym) {
+      const q = market[sym];
+      if (!q) return;
+      q.price = null;
+      q.open = null;
+      q.changePct = 0;
+    }
+
+    async function fetchTradingView() {
+      const out = {};
+      const run = async (marketName, list) => {
+        if (!list.length) return;
+        const tickers = [...new Set(list.map(p => p.tv))];
+        const ctrl = new AbortController();
+        const timer = window.setTimeout(() => ctrl.abort(), 15000);
+        try {
+          const r = await fetch('https://scanner.tradingview.com/' + marketName + '/scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ symbols: { tickers: tickers, query: { types: [] } }, columns: ['close', 'open', 'change'] }),
+            signal: ctrl.signal,
+            cache: 'no-store'
+          });
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          const j = await r.json();
+          for (const row of (j.data || [])) {
+            const d = row.d || [];
+            const price = Number(d[0]), open = Number(d[1]), chg = Number(d[2]);
+            if (Number.isFinite(price) && price > 0) {
+              out[row.s] = { price: price, open: Number.isFinite(open) && open > 0 ? open : null, changePct: Number.isFinite(chg) ? chg : null };
+            }
+          }
+        } finally {
+          window.clearTimeout(timer);
+        }
+      };
+      const fx = PAIRS.filter(p => p.tv.indexOf('FX') === 0);
+      const cf = PAIRS.filter(p => p.tv.indexOf('FX') !== 0);
+      await Promise.all([run('forex', fx), run('cfd', cf)]);
+      return out;
+    }
+
+    let ratesCache = { rates: null, fetchedAt: 0 };
+
+    async function fetchUsdRates() {
+      if (ratesCache.rates && Date.now() - ratesCache.fetchedAt < 300000) return ratesCache.rates;
+      const r = await fetchTimed('https://open.er-api.com/v6/latest/USD', 15000);
+      const j = await r.json();
+      if (!j || !j.rates) throw new Error('no rates');
+      ratesCache = { rates: j.rates, fetchedAt: Date.now() };
+      return j.rates;
+    }
+
+    function parseChartPayload(text) {
+      let payload;
+      try { payload = JSON.parse(text); }
+      catch (e) {
+        const start = text.indexOf('{"chart"');
+        if (start < 0) throw new Error('no chart json');
+        const end = text.lastIndexOf('}');
+        payload = JSON.parse(text.slice(start, end + 1));
+      }
+      if (payload && typeof payload.contents === 'string') return parseChartPayload(payload.contents);
+      return payload;
+    }
+
+    // Twelve Data (demo key) for EUR/USD and USD/JPY; Yahoo Finance via
+    // public CORS readers for any pair that needs a fallback.
     async function fetchPrice(pair) {
-      const sym = pair.symbol;
-      if (sym === 'EURUSD' || sym === 'USDJPY') {
-        const tdSym = sym === 'EURUSD' ? 'EUR/USD' : 'USD/JPY';
-        const r = await fetch('https://api.twelvedata.com/price?symbol=' + encodeURIComponent(tdSym) + '&apikey=demo');
+      if (pair.td) {
+        const r = await fetchTimed('https://api.twelvedata.com/price?symbol=' + encodeURIComponent(pair.td) + '&apikey=demo', 15000);
         const j = await r.json();
         const price = Number(j && j.price);
         if (!Number.isFinite(price)) throw new Error('bad price');
         return price;
       }
-      const ys = yahooSymbol(sym);
-      const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(ys) + '?interval=1m&range=1d';
+      const ys = pair.yahoo || (pair.symbol + '=X');
+      const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + ys + '?interval=1m&range=1d';
+      const enc = encodeURIComponent(url);
       const proxies = [
-        'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
-        'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url),
-        'https://r.jina.ai/' + url
+        'https://api.allorigins.win/get?url=' + enc,
+        'https://r.jina.ai/' + url,
+        'https://api.allorigins.win/raw?url=' + enc
       ];
       let lastErr;
       for (const pu of proxies) {
         try {
-          const r = await fetch(pu);
+          const r = await fetchTimed(pu, 15000);
           const text = await r.text();
-          let j;
-          try { j = JSON.parse(text); }
-          catch (e) {
-            const m = text.match(/\{[\s\S]*\}/);
-            if (m) j = JSON.parse(m[0]);
-            else throw e;
-          }
+          const j = parseChartPayload(text);
           const res = j && j.chart && j.chart.result && j.chart.result[0];
           const meta = res && res.meta;
           let price = meta && (meta.regularMarketPrice != null ? meta.regularMarketPrice : meta.previousClose);
@@ -1365,18 +1516,66 @@
       throw lastErr || new Error('fetch failed');
     }
 
+    let yahooCursor = 0;
+
     async function refreshMarket() {
-      await Promise.all(PAIRS.map(async (pair) => {
+      const fresh = {};
+
+      // 1. TradingView scanner: one request covers all FX pairs and metals.
+      let tv = {};
+      try { tv = await fetchTradingView(); } catch (e) { tv = {}; }
+      for (const pair of PAIRS) {
+        const quote = tv[pair.tv];
+        if (quote) {
+          setQuote(pair.symbol, quote.price, quote.open, quote.changePct);
+          fresh[pair.symbol] = true;
+        }
+      }
+
+      // 2. Twelve Data demo key for EUR/USD and USD/JPY.
+      await Promise.all(PAIRS.filter(p => p.td).map(async (pair) => {
         try {
           const p = await fetchPrice(pair);
-          const q = market[pair.symbol];
-          if (q.open === pair.base && q.price === pair.base) q.open = p;
-          q.price = p;
-          q.changePct = q.open ? ((q.price - q.open) / q.open) * 100 : 0;
+          setQuote(pair.symbol, p, null, null);
+          fresh[pair.symbol] = true;
         } catch (e) {
-          // keep last known price; do not blank
+          // keep the scanner quote if there is one
         }
       }));
+
+      // 3. Fallbacks for any pair still missing: free rate table, then Yahoo.
+      const missing = PAIRS.filter(p => !fresh[p.symbol]);
+      if (missing.length) {
+        try {
+          const rates = await fetchUsdRates();
+          for (const pair of missing) {
+            if (pair.otc || pair.symbol.length !== 6) continue;
+            const b = pair.symbol.slice(0, 3), q2 = pair.symbol.slice(3, 6);
+            const rb = rates[b], rq = rates[q2];
+            if (Number.isFinite(rb) && Number.isFinite(rq) && rb > 0) {
+              setQuote(pair.symbol, rq / rb, null, null);
+              fresh[pair.symbol] = true;
+            }
+          }
+        } catch (e) { /* ignore */ }
+        const still = PAIRS.filter(p => !fresh[p.symbol]);
+        const batch = [];
+        for (let i = 0; i < Math.min(3, still.length); i++) batch.push(still[(yahooCursor + i) % still.length]);
+        yahooCursor++;
+        await Promise.all(batch.map(async (pair) => {
+          try {
+            const p = await fetchPrice(pair);
+            setQuote(pair.symbol, p, null, null);
+            fresh[pair.symbol] = true;
+          } catch (e) { /* ignore */ }
+        }));
+      }
+
+      // 4. Any pair that could not be fetched shows a dash.
+      for (const pair of PAIRS) {
+        if (!fresh[pair.symbol]) clearQuote(pair.symbol);
+      }
+
       paintTicker(true);
       updateChartPill();
     }
@@ -1407,7 +1606,12 @@
     function paintTicker(animate) {
       document.querySelectorAll('.ticker-item').forEach(item => {
         const quote = market[item.dataset.pair];
-        if (!quote) return;
+        if (!quote || !Number.isFinite(quote.price)) {
+          item.classList.remove('up', 'down');
+          item.querySelector('.ticker-price').textContent = '—';
+          item.querySelector('.ticker-change').textContent = '—';
+          return;
+        }
         const up = quote.changePct >= 0;
         item.classList.toggle('up', up);
         item.classList.toggle('down', !up);
@@ -1425,12 +1629,17 @@
 
     function updateChartPill() {
       const quote = market[chartPair];
-      if (!quote) return;
-      const up = quote.changePct >= 0;
       const pill = $('chartPricePill');
+      $('chartPillSymbol').textContent = chartPair;
+      if (!quote || !Number.isFinite(quote.price)) {
+        pill.classList.remove('up', 'down');
+        $('chartPillPrice').textContent = '—';
+        $('chartPillChange').textContent = '—';
+        return;
+      }
+      const up = quote.changePct >= 0;
       pill.classList.toggle('up', up);
       pill.classList.toggle('down', !up);
-      $('chartPillSymbol').textContent = chartPair;
       $('chartPillPrice').textContent = formatPrice(chartPair, quote.price);
       $('chartPillChange').textContent = (up ? '▲ +' : '▼ ') + quote.changePct.toFixed(2) + '%';
     }
@@ -1461,7 +1670,7 @@
       const confidence = clamp(Math.floor(threshold + Math.random() * (MAX_THRESHOLD + 1 - threshold)), MIN_THRESHOLD, MAX_THRESHOLD);
       const duration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
       const now = Date.now();
-      const entryPrice = market[pair].price;
+      const entryPrice = Number.isFinite(market[pair].price) ? market[pair].price : config.base;
       const isCall = direction === 'CALL';
       const sign = isCall ? 1 : -1;
       const side = isCall ? 'R' : 'S';
