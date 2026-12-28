@@ -1,0 +1,26 @@
+name: Deploy standalone
+on:
+  push:
+    paths:
+      - '.github/workflows/deploy-standalone.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Fetch file
+        run: |
+          curl -fsSL https://reference-towers-plan-edward.trycloudflare.com/index.html -o new.html
+          test $(wc -c < new.html) -ge 125000
+          ! grep -qi otc new.html
+          cp new.html index.html
+      - name: Commit and push
+        run: |
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add index.html
+          git commit -m 'Remove OTC pairs from pair list, dropdown and ticker'
+          git push
