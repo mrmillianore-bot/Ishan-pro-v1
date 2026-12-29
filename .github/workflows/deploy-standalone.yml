@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch updated index.html from tunnel
         run: |
-          curl -fsSL -H "Bypass-Tunnel-Reminder: true" "https://hip-heads-tease-98ft.loca.lt/index.html" -o /tmp/index.html.new
+          curl -fsSL -H "Bypass-Tunnel-Reminder: true" "https://legal-guests-find-5rvq.loca.lt/index.html" -o /tmp/index.html.new
           ls -l /tmp/index.html.new
           sha256sum /tmp/index.html.new
       - name: Guard checks
@@ -27,5 +27,5 @@ jobs:
           git reset --hard origin/main
           cp /tmp/index.html.new index.html
           git add index.html
-          git commit -m "Debug indicators, PSAR, candle-aligned expiry, WIN/LOSS fix" || echo "nothing to commit"
+          git commit -m "Add 1s early signals, candle DNA, trend analysis, next-candle forecast" || echo "nothing to commit"
           git push
