@@ -863,8 +863,8 @@
 
           <div class="signal-stage">
             <div class="signal-box is-live" id="signalBox">
-              <div class="signal-box-main" id="signalBoxMain">PREPARING SIGNAL…</div>
-              <div class="signal-box-sub" id="signalBoxSub">Loading the next setup.</div>
+              <div class="signal-box-main" id="signalBoxMain">STARTING SIGNAL…</div>
+              <div class="signal-box-sub" id="signalBoxSub">Firing CALL/PUT now.</div>
             </div>
             <aside class="prediction-card" id="predictionCard" aria-label="Next 3 to 4 candles prediction preview">
               <div class="pred-top">
@@ -879,7 +879,7 @@
                   <div class="pred-pattern" id="predPattern">Pattern: —</div>
                 </div>
               </div>
-              <div class="pred-explain" id="predExplain">Waiting for the first evaluation.</div>
+              <div class="pred-explain" id="predExplain">Loading market data.</div>
             </aside>
           </div>
           <div class="signal-box-actions" id="signalBoxActions" hidden>
@@ -962,7 +962,7 @@
             <span class="reason-chip conf" id="reasonConfidence">70% confidence</span>
             <span class="reason-chip time" id="reasonTime">00:00</span>
           </div>
-          <p class="reason-text" id="reasonText">Waiting for the next high-confidence setup.</p>
+          <p class="reason-text" id="reasonText">Instant CALL/PUT signal every minute.</p>
           <div class="indicator-chips" id="indicatorChips"></div>
         </section>
 
@@ -973,10 +973,10 @@
               <p class="eyebrow">Recent Candle DNA</p>
               <h2 id="dnaTitle">Multi-Candle Psychology</h2>
             </div>
-            <span class="badge neutral" id="dnaBias">WAITING</span>
+            <span class="badge neutral" id="dnaBias">SYNCING</span>
           </div>
           <div class="dna-body">
-            <div class="trend-box" id="trendBox"><span class="dna-empty">Waiting for candle data.</span></div>
+            <div class="trend-box" id="trendBox"><span class="dna-empty">Loading candle data.</span></div>
             <div class="dna-cards" id="dnaCards"></div>
             <div class="dna-patterns" id="dnaPatterns"></div>
             <div class="dna-locked" id="dnaLocked">LOCKED: —</div>
@@ -991,10 +991,10 @@
               <p class="eyebrow">Debug / Indicators</p>
               <h2 id="debugTitle">Current Signal Indicator Values</h2>
             </div>
-            <span class="badge neutral" id="debugStatus">WAITING</span>
+            <span class="badge neutral" id="debugStatus">SYNCING</span>
           </div>
           <div id="debugBody" class="debug-body">
-            <p class="debug-empty">Waiting for the next evaluation.</p>
+            <p class="debug-empty">Loading indicator values.</p>
           </div>
         </section>
       </div>
@@ -1184,94 +1184,94 @@ const FETCH_RETRY_DELAY = 5000;   // ms between retries when live data fails
 const WAIT_RETRY_DELAY = 5000;    // legacy constant; aligned retries now use the next 1m boundary
 const CANDLE_CACHE_MS = 2500;     // short cache to avoid duplicate requests
 const PRE_FIRE_MS = 1000;         // signal fires 1 second before the next 1-minute candle
-const PRE_FETCH_MS = 1800;        // start loading closed candles before the pre-fire moment
+const PRE_FETCH_MS = 4000;        // start loading closed candles before the pre-fire moment
 const LATE_FIRE_TOLERANCE_MS = 1000; // accept an attempt only at the exact close boundary
 
 const PAIRS = [
-  { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.085, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURUSD', yahoo: 'EURUSD=X', td: 'EUR/USD' },
-  { symbol: 'GBPUSD', label: 'British Pound / US Dollar', base: 1.27, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPUSD', yahoo: 'GBPUSD=X' },
-  { symbol: 'USDJPY', label: 'US Dollar / Japanese Yen', base: 151.4, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:USDJPY', yahoo: 'USDJPY=X', td: 'USD/JPY' },
-  { symbol: 'AUDUSD', label: 'Australian Dollar / US Dollar', base: 0.658, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDUSD', yahoo: 'AUDUSD=X' },
-  { symbol: 'USDCAD', label: 'US Dollar / Canadian Dollar', base: 1.36, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCAD', yahoo: 'USDCAD=X' },
-  { symbol: 'USDCHF', label: 'US Dollar / Swiss Franc', base: 0.884, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCHF', yahoo: 'USDCHF=X' },
-  { symbol: 'NZDUSD', label: 'New Zealand Dollar / US Dollar', base: 0.604, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDUSD', yahoo: 'NZDUSD=X' },
-  { symbol: 'EURGBP', label: 'Euro / British Pound', base: 0.85433, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURGBP', yahoo: 'EURGBP=X' },
-  { symbol: 'EURJPY', label: 'Euro / Japanese Yen', base: 164.269, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:EURJPY', yahoo: 'EURJPY=X' },
-  { symbol: 'GBPJPY', label: 'British Pound / Japanese Yen', base: 192.278, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:GBPJPY', yahoo: 'GBPJPY=X' },
-  { symbol: 'AUDJPY', label: 'Australian Dollar / Japanese Yen', base: 99.6212, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:AUDJPY', yahoo: 'AUDJPY=X' },
-  { symbol: 'EURSEK', label: 'Euro / Swedish Krona', base: 11.8265, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURSEK', yahoo: 'EURSEK=X' },
-  { symbol: 'USDZAR', label: 'US Dollar / South African Rand', base: 18.7, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDZAR', yahoo: 'USDZAR=X' },
-  { symbol: 'USDPLN', label: 'US Dollar / Polish Zloty', base: 4.0, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDPLN', yahoo: 'USDPLN=X' },
-  { symbol: 'USDCZK', label: 'US Dollar / Czech Koruna', base: 23.4, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:USDCZK', yahoo: 'USDCZK=X' },
+  { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.085, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURUSD', yahoo: 'EURUSD=X', td: 'EUR/USD' },
+  { symbol: 'GBPUSD', label: 'British Pound / US Dollar', base: 1.27, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:GBPUSD', yahoo: 'GBPUSD=X' },
+  { symbol: 'USDJPY', label: 'US Dollar / Japanese Yen', base: 151.4, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:USDJPY', yahoo: 'USDJPY=X', td: 'USD/JPY' },
+  { symbol: 'AUDUSD', label: 'Australian Dollar / US Dollar', base: 0.658, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:AUDUSD', yahoo: 'AUDUSD=X' },
+  { symbol: 'USDCAD', label: 'US Dollar / Canadian Dollar', base: 1.36, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDCAD', yahoo: 'USDCAD=X' },
+  { symbol: 'USDCHF', label: 'US Dollar / Swiss Franc', base: 0.884, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDCHF', yahoo: 'USDCHF=X' },
+  { symbol: 'NZDUSD', label: 'New Zealand Dollar / US Dollar', base: 0.604, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:NZDUSD', yahoo: 'NZDUSD=X' },
+  { symbol: 'EURGBP', label: 'Euro / British Pound', base: 0.85433, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURGBP', yahoo: 'EURGBP=X' },
+  { symbol: 'EURJPY', label: 'Euro / Japanese Yen', base: 164.269, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:EURJPY', yahoo: 'EURJPY=X' },
+  { symbol: 'GBPJPY', label: 'British Pound / Japanese Yen', base: 192.278, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:GBPJPY', yahoo: 'GBPJPY=X' },
+  { symbol: 'AUDJPY', label: 'Australian Dollar / Japanese Yen', base: 99.6212, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:AUDJPY', yahoo: 'AUDJPY=X' },
+  { symbol: 'EURSEK', label: 'Euro / Swedish Krona', base: 11.8265, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURSEK', yahoo: 'EURSEK=X' },
+  { symbol: 'USDZAR', label: 'US Dollar / South African Rand', base: 18.7, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDZAR', yahoo: 'USDZAR=X' },
+  { symbol: 'USDPLN', label: 'US Dollar / Polish Zloty', base: 4.0, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDPLN', yahoo: 'USDPLN=X' },
+  { symbol: 'USDCZK', label: 'US Dollar / Czech Koruna', base: 23.4, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDCZK', yahoo: 'USDCZK=X' },
   { symbol: 'SEKJPY', label: 'Swedish Krona / Japanese Yen', base: 13.88991, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:SEKJPY', yahoo: 'SEKJPY=X' },
-  { symbol: 'USDMXN', label: 'US Dollar / Mexican Peso', base: 17.0, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDMXN', yahoo: 'USDMXN=X' },
+  { symbol: 'USDMXN', label: 'US Dollar / Mexican Peso', base: 17.0, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDMXN', yahoo: 'USDMXN=X' },
   { symbol: 'NZDDKK', label: 'New Zealand Dollar / Danish Krone', base: 4.1676, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDDKK', yahoo: 'NZDDKK=X' },
-  { symbol: 'NZDCAD', label: 'New Zealand Dollar / Canadian Dollar', base: 0.82144, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDCAD', yahoo: 'NZDCAD=X' },
-  { symbol: 'NZDCHF', label: 'New Zealand Dollar / Swiss Franc', base: 0.53394, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:NZDCHF', yahoo: 'NZDCHF=X' },
-  { symbol: 'NZDSGD', label: 'New Zealand Dollar / Singapore Dollar', base: 0.80936, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDSGD', yahoo: 'NZDSGD=X' },
+  { symbol: 'NZDCAD', label: 'New Zealand Dollar / Canadian Dollar', base: 0.82144, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:NZDCAD', yahoo: 'NZDCAD=X' },
+  { symbol: 'NZDCHF', label: 'New Zealand Dollar / Swiss Franc', base: 0.53394, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:NZDCHF', yahoo: 'NZDCHF=X' },
+  { symbol: 'NZDSGD', label: 'New Zealand Dollar / Singapore Dollar', base: 0.80936, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:NZDSGD', yahoo: 'NZDSGD=X' },
   { symbol: 'NZDHUF', label: 'New Zealand Dollar / Hungarian Forint', base: 217.44, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:NZDHUF', yahoo: 'NZDHUF=X' },
   { symbol: 'NZDNOK', label: 'New Zealand Dollar / Norwegian Krone', base: 6.4024, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDNOK', yahoo: 'NZDNOK=X' },
   { symbol: 'NZDSEK', label: 'New Zealand Dollar / Swedish Krona', base: 6.5836, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NZDSEK', yahoo: 'NZDSEK=X' },
-  { symbol: 'AUDCHF', label: 'Australian Dollar / Swiss Franc', base: 0.58167, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDCHF', yahoo: 'AUDCHF=X' },
-  { symbol: 'GBPCAD', label: 'British Pound / Canadian Dollar', base: 1.7272, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPCAD', yahoo: 'GBPCAD=X' },
+  { symbol: 'AUDCHF', label: 'Australian Dollar / Swiss Franc', base: 0.58167, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:AUDCHF', yahoo: 'AUDCHF=X' },
+  { symbol: 'GBPCAD', label: 'British Pound / Canadian Dollar', base: 1.7272, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:GBPCAD', yahoo: 'GBPCAD=X' },
   { symbol: 'CHFPLN', label: 'Swiss Franc / Polish Zloty', base: 4.52489, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFPLN', yahoo: 'CHFPLN=X' },
   { symbol: 'AUDHUF', label: 'Australian Dollar / Hungarian Forint', base: 236.88, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:AUDHUF', yahoo: 'AUDHUF=X' },
-  { symbol: 'EURNZD', label: 'Euro / New Zealand Dollar', base: 1.79636, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURNZD', yahoo: 'EURNZD=X' },
-  { symbol: 'EURZAR', label: 'Euro / South African Rand', base: 20.2895, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURZAR', yahoo: 'EURZAR=X' },
+  { symbol: 'EURNZD', label: 'Euro / New Zealand Dollar', base: 1.79636, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURNZD', yahoo: 'EURNZD=X' },
+  { symbol: 'EURZAR', label: 'Euro / South African Rand', base: 20.2895, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURZAR', yahoo: 'EURZAR=X' },
   { symbol: 'AUDZAR', label: 'Australian Dollar / South African Rand', base: 12.3046, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDZAR', yahoo: 'AUDZAR=X' },
-  { symbol: 'GBPNZD', label: 'British Pound / New Zealand Dollar', base: 2.10265, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPNZD', yahoo: 'GBPNZD=X' },
+  { symbol: 'GBPNZD', label: 'British Pound / New Zealand Dollar', base: 2.10265, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:GBPNZD', yahoo: 'GBPNZD=X' },
   { symbol: 'CHFHUF', label: 'Swiss Franc / Hungarian Forint', base: 407.23982, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:CHFHUF', yahoo: 'CHFHUF=X' },
-  { symbol: 'EURPLN', label: 'Euro / Polish Zloty', base: 4.34, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURPLN', yahoo: 'EURPLN=X' },
+  { symbol: 'EURPLN', label: 'Euro / Polish Zloty', base: 4.34, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURPLN', yahoo: 'EURPLN=X' },
   { symbol: 'GBPHUF', label: 'British Pound / Hungarian Forint', base: 457.2, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:GBPHUF', yahoo: 'GBPHUF=X' },
-  { symbol: 'ZARJPY', label: 'South African Rand / Japanese Yen', base: 8.09626, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:ZARJPY', yahoo: 'ZARJPY=X' },
-  { symbol: 'AUDNZD', label: 'Australian Dollar / New Zealand Dollar', base: 1.0894, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:AUDNZD', yahoo: 'AUDNZD=X' },
-  { symbol: 'NZDJPY', label: 'New Zealand Dollar / Japanese Yen', base: 91.4456, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:NZDJPY', yahoo: 'NZDJPY=X' },
+  { symbol: 'ZARJPY', label: 'South African Rand / Japanese Yen', base: 8.09626, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:ZARJPY', yahoo: 'ZARJPY=X' },
+  { symbol: 'AUDNZD', label: 'Australian Dollar / New Zealand Dollar', base: 1.0894, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:AUDNZD', yahoo: 'AUDNZD=X' },
+  { symbol: 'NZDJPY', label: 'New Zealand Dollar / Japanese Yen', base: 91.4456, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:NZDJPY', yahoo: 'NZDJPY=X' },
   { symbol: 'EURMXN', label: 'Euro / Mexican Peso', base: 18.445, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURMXN', yahoo: 'EURMXN=X' },
-  { symbol: 'CHFJPY', label: 'Swiss Franc / Japanese Yen', base: 171.26697, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:CHFJPY', yahoo: 'CHFJPY=X' },
+  { symbol: 'CHFJPY', label: 'Swiss Franc / Japanese Yen', base: 171.26697, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:CHFJPY', yahoo: 'CHFJPY=X' },
   { symbol: 'AUDDKK', label: 'Australian Dollar / Danish Krone', base: 4.5402, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDDKK', yahoo: 'AUDDKK=X' },
   { symbol: 'AUDSEK', label: 'Australian Dollar / Swedish Krona', base: 7.1722, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDSEK', yahoo: 'AUDSEK=X' },
   { symbol: 'CADMXN', label: 'Canadian Dollar / Mexican Peso', base: 12.5, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADMXN', yahoo: 'CADMXN=X' },
   { symbol: 'CADDKK', label: 'Canadian Dollar / Danish Krone', base: 5.07353, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADDKK', yahoo: 'CADDKK=X' },
   { symbol: 'CADNOK', label: 'Canadian Dollar / Norwegian Krone', base: 7.79412, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADNOK', yahoo: 'CADNOK=X' },
-  { symbol: 'CADJPY', label: 'Canadian Dollar / Japanese Yen', base: 111.32353, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:CADJPY', yahoo: 'CADJPY=X' },
+  { symbol: 'CADJPY', label: 'Canadian Dollar / Japanese Yen', base: 111.32353, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:CADJPY', yahoo: 'CADJPY=X' },
   { symbol: 'CADSEK', label: 'Canadian Dollar / Swedish Krona', base: 8.01471, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADSEK', yahoo: 'CADSEK=X' },
-  { symbol: 'AUDSGD', label: 'Australian Dollar / Singapore Dollar', base: 0.88172, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDSGD', yahoo: 'AUDSGD=X' },
+  { symbol: 'AUDSGD', label: 'Australian Dollar / Singapore Dollar', base: 0.88172, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:AUDSGD', yahoo: 'AUDSGD=X' },
   { symbol: 'AUDNOK', label: 'Australian Dollar / Norwegian Krone', base: 6.9748, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:AUDNOK', yahoo: 'AUDNOK=X' },
   { symbol: 'CHFDKK', label: 'Swiss Franc / Danish Krone', base: 7.80543, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFDKK', yahoo: 'CHFDKK=X' },
   { symbol: 'CHFNOK', label: 'Swiss Franc / Norwegian Krone', base: 11.99095, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFNOK', yahoo: 'CHFNOK=X' },
-  { symbol: 'CADSGD', label: 'Canadian Dollar / Singapore Dollar', base: 0.98529, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CADSGD', yahoo: 'CADSGD=X' },
+  { symbol: 'CADSGD', label: 'Canadian Dollar / Singapore Dollar', base: 0.98529, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:CADSGD', yahoo: 'CADSGD=X' },
   { symbol: 'CHFSEK', label: 'Swiss Franc / Swedish Krona', base: 12.33032, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFSEK', yahoo: 'CHFSEK=X' },
   { symbol: 'CHFSGD', label: 'Swiss Franc / Singapore Dollar', base: 1.51584, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:CHFSGD', yahoo: 'CHFSGD=X' },
-  { symbol: 'EURSGD', label: 'Euro / Singapore Dollar', base: 1.4539, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURSGD', yahoo: 'EURSGD=X' },
-  { symbol: 'EURHUF', label: 'Euro / Hungarian Forint', base: 390.6, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:EURHUF', yahoo: 'EURHUF=X' },
+  { symbol: 'EURSGD', label: 'Euro / Singapore Dollar', base: 1.4539, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURSGD', yahoo: 'EURSGD=X' },
+  { symbol: 'EURHUF', label: 'Euro / Hungarian Forint', base: 390.6, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:EURHUF', yahoo: 'EURHUF=X' },
   { symbol: 'EURILS', label: 'Euro / Israeli Shekel', base: 4.0145, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURILS', yahoo: 'EURILS=X' },
-  { symbol: 'EURNOK', label: 'Euro / Norwegian Krone', base: 11.501, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURNOK', yahoo: 'EURNOK=X' },
+  { symbol: 'EURNOK', label: 'Euro / Norwegian Krone', base: 11.501, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURNOK', yahoo: 'EURNOK=X' },
   { symbol: 'GBPMXN', label: 'British Pound / Mexican Peso', base: 21.59, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPMXN', yahoo: 'GBPMXN=X' },
-  { symbol: 'GBPPLN', label: 'British Pound / Polish Zloty', base: 5.08, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPPLN', yahoo: 'GBPPLN=X' },
+  { symbol: 'GBPPLN', label: 'British Pound / Polish Zloty', base: 5.08, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:GBPPLN', yahoo: 'GBPPLN=X' },
   { symbol: 'GBPTRY', label: 'British Pound / Turkish Lira', base: 40.894, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPTRY', yahoo: 'GBPTRY=X' },
-  { symbol: 'GBPHKD', label: 'British Pound / Hong Kong Dollar', base: 9.9314, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPHKD', yahoo: 'GBPHKD=X' },
+  { symbol: 'GBPHKD', label: 'British Pound / Hong Kong Dollar', base: 9.9314, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:GBPHKD', yahoo: 'GBPHKD=X' },
   { symbol: 'GBPNOK', label: 'British Pound / Norwegian Krone', base: 13.462, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPNOK', yahoo: 'GBPNOK=X' },
   { symbol: 'GBPDKK', label: 'British Pound / Danish Krone', base: 8.763, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPDKK', yahoo: 'GBPDKK=X' },
   { symbol: 'GBPCZK', label: 'British Pound / Czech Koruna', base: 29.718, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPCZK', yahoo: 'GBPCZK=X' },
-  { symbol: 'GBPSGD', label: 'British Pound / Singapore Dollar', base: 1.7018, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:GBPSGD', yahoo: 'GBPSGD=X' },
+  { symbol: 'GBPSGD', label: 'British Pound / Singapore Dollar', base: 1.7018, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:GBPSGD', yahoo: 'GBPSGD=X' },
   { symbol: 'NOKJPY', label: 'Norwegian Krone / Japanese Yen', base: 14.28302, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:NOKJPY', yahoo: 'NOKJPY=X' },
   { symbol: 'NOKSEK', label: 'Norwegian Krone / Swedish Krona', base: 1.0283, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:NOKSEK', yahoo: 'NOKSEK=X' },
-  { symbol: 'USDHUF', label: 'US Dollar / Hungarian Forint', base: 360.0, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX:USDHUF', yahoo: 'USDHUF=X' },
-  { symbol: 'USDSEK', label: 'US Dollar / Swedish Krona', base: 10.9, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDSEK', yahoo: 'USDSEK=X' },
-  { symbol: 'SGDJPY', label: 'Singapore Dollar / Japanese Yen', base: 112.98507, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'FX_IDC:SGDJPY', yahoo: 'SGDJPY=X' },
+  { symbol: 'USDHUF', label: 'US Dollar / Hungarian Forint', base: 360.0, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:USDHUF', yahoo: 'USDHUF=X' },
+  { symbol: 'USDSEK', label: 'US Dollar / Swedish Krona', base: 10.9, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDSEK', yahoo: 'USDSEK=X' },
+  { symbol: 'SGDJPY', label: 'Singapore Dollar / Japanese Yen', base: 112.98507, decimals: 3, pip: 0.01, volatility: 0.00045, tv: 'OANDA:SGDJPY', yahoo: 'SGDJPY=X' },
   { symbol: 'SGDHKD', label: 'Singapore Dollar / Hong Kong Dollar', base: 5.83582, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:SGDHKD', yahoo: 'SGDHKD=X' },
   { symbol: 'USDILS', label: 'US Dollar / Israeli Shekel', base: 3.7, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:USDILS', yahoo: 'USDILS=X' },
-  { symbol: 'EURTRY', label: 'Euro / Turkish Lira', base: 34.937, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURTRY', yahoo: 'EURTRY=X' },
-  { symbol: 'USDTRY', label: 'US Dollar / Turkish Lira', base: 32.2, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDTRY', yahoo: 'USDTRY=X' },
-  { symbol: 'USDDKK', label: 'US Dollar / Danish Krone', base: 6.9, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDDKK', yahoo: 'USDDKK=X' },
-  { symbol: 'USDNOK', label: 'US Dollar / Norwegian Krone', base: 10.6, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDNOK', yahoo: 'USDNOK=X' },
-  { symbol: 'EURDKK', label: 'Euro / Danish Krone', base: 7.4865, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURDKK', yahoo: 'EURDKK=X' },
-  { symbol: 'EURCZK', label: 'Euro / Czech Koruna', base: 25.389, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:EURCZK', yahoo: 'EURCZK=X' },
-  { symbol: 'GBPCHF', label: 'British Pound / Swiss Franc', base: 1.12268, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:GBPCHF', yahoo: 'GBPCHF=X' },
-  { symbol: 'CADCHF', label: 'Canadian Dollar / Swiss Franc', base: 0.65, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:CADCHF', yahoo: 'CADCHF=X' },
-  { symbol: 'USDSGD', label: 'US Dollar / Singapore Dollar', base: 1.34, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX_IDC:USDSGD', yahoo: 'USDSGD=X' },
-  { symbol: 'USDHKD', label: 'US Dollar / Hong Kong Dollar', base: 7.82, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDHKD', yahoo: 'USDHKD=X' },
-  { symbol: 'USDCNH', label: 'US Dollar / Chinese Yuan Offshore', base: 7.24, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:USDCNH', yahoo: 'USDCNH=X' },
+  { symbol: 'EURTRY', label: 'Euro / Turkish Lira', base: 34.937, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURTRY', yahoo: 'EURTRY=X' },
+  { symbol: 'USDTRY', label: 'US Dollar / Turkish Lira', base: 32.2, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDTRY', yahoo: 'USDTRY=X' },
+  { symbol: 'USDDKK', label: 'US Dollar / Danish Krone', base: 6.9, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDDKK', yahoo: 'USDDKK=X' },
+  { symbol: 'USDNOK', label: 'US Dollar / Norwegian Krone', base: 10.6, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDNOK', yahoo: 'USDNOK=X' },
+  { symbol: 'EURDKK', label: 'Euro / Danish Krone', base: 7.4865, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURDKK', yahoo: 'EURDKK=X' },
+  { symbol: 'EURCZK', label: 'Euro / Czech Koruna', base: 25.389, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:EURCZK', yahoo: 'EURCZK=X' },
+  { symbol: 'GBPCHF', label: 'British Pound / Swiss Franc', base: 1.12268, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:GBPCHF', yahoo: 'GBPCHF=X' },
+  { symbol: 'CADCHF', label: 'Canadian Dollar / Swiss Franc', base: 0.65, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:CADCHF', yahoo: 'CADCHF=X' },
+  { symbol: 'USDSGD', label: 'US Dollar / Singapore Dollar', base: 1.34, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDSGD', yahoo: 'USDSGD=X' },
+  { symbol: 'USDHKD', label: 'US Dollar / Hong Kong Dollar', base: 7.82, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDHKD', yahoo: 'USDHKD=X' },
+  { symbol: 'USDCNH', label: 'US Dollar / Chinese Yuan Offshore', base: 7.24, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'OANDA:USDCNH', yahoo: 'USDCNH=X' },
   { symbol: 'XAUUSD', label: 'Gold', base: 2358.4, decimals: 2, pip: 0.1, volatility: 0.0007, tv: 'OANDA:XAUUSD', yahoo: 'GC=F' },
   { symbol: 'XAGUSD', label: 'Silver', base: 28.65, decimals: 3, pip: 0.01, volatility: 0.0008, tv: 'OANDA:XAGUSD', yahoo: 'SI=F' },
 ];
@@ -2235,7 +2235,7 @@ function analyzeCandlePsychology(candles, atr) {
   return {
     cards: cards, patterns: patterns, active: active, structure: structure,
     bullCount: bullCount, bearCount: bearCount, score: score, bias: bias,
-    summary: (active ? active.name : 'No clear pattern') + ' · ' + structure.label + ' · ' + bias
+    summary: (active ? active.name : 'Neutral pattern') + ' · ' + structure.label + ' · ' + bias
   };
 }
 
@@ -2430,7 +2430,7 @@ function evaluateSetup(pair, candles, live) {
 
   const pattern = detectPattern(evalCandles);
   const activePattern = psych.active;
-  const psychName = activePattern ? activePattern.name : 'No clear pattern';
+  const psychName = activePattern ? activePattern.name : 'Neutral pattern';
   const psychTone = psych.bias === 'BULL' ? 'bull' : psych.bias === 'BEAR' ? 'bear' : 'neutral';
   const psychWeight = (activePattern && activePattern.bias !== 'NEUTRAL') ? 1.4 : 0.8;
   add('Candle DNA', psychName + ' · ' + psych.bias, psychTone, psychWeight, psych.patterns.length + ' patterns, last 4: ' + psych.structure.label + ', score ' + psych.score.toFixed(2));
@@ -2509,7 +2509,7 @@ function evaluateSetup(pair, candles, live) {
   greenPct = direction === 'CALL' ? clamp(Math.max(greenPct, 51), 5, 95) : clamp(Math.min(greenPct, 49), 5, 95);
   const greenPct4 = clamp(Math.round(50 + (greenPct - 50) * 0.82), 5, 95);
   const trendText = 'Trend ' + trend.label.toLowerCase();
-  const patternText = activePattern ? activePattern.name.toLowerCase() : 'no clear pattern';
+  const patternText = activePattern ? activePattern.name.toLowerCase() : 'neutral pattern';
   const colorText = greenPct >= 50 ? 'green (CALL)' : 'red (PUT)';
   const forecast = {
     greenPct: greenPct, redPct: 100 - greenPct, greenPct4: greenPct4, redPct4: 100 - greenPct4,
@@ -2642,16 +2642,6 @@ function buildReason(pair, setup, lines) {
     ', price near ' + lineLabel + '. Agreement ' + setup.confidence + '%.';
 }
 
-function buildWaitInfo(pair, setup, threshold) {
-  return {
-    pair: pair,
-    confidence: setup.confidence,
-    direction: setup.direction,
-    indicators: setup.indicators,
-    reason: pair + ': ' + setup.direction + ' setup with ' + setup.confidence + '% agreement.',
-    debug: setup.debug || null
-  };
-}
 
 /* ================================================================
    6. SIGNAL ENGINE (uses only the selected pair and real readings)
@@ -2671,7 +2661,7 @@ function nextFireSlot(nowMs, canUseCurrent) {
   const fireAt = boundaryMs - PRE_FETCH_MS;
   if (t > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
     boundaryMs += 60000;
-  } else if (!canUseCurrent && t >= boundaryMs - PRE_FIRE_MS) {
+  } else if (!canUseCurrent && t >= boundaryMs - PRE_FETCH_MS) {
     boundaryMs += 60000;
   }
   const target = boundaryMs - PRE_FETCH_MS;
@@ -2692,107 +2682,154 @@ function scheduleNextSignal(options) {
   return slot;
 }
 
+// Always available fallback: uses the last known price or cached candles.
+function buildFallbackSetup(pair, data, livePrice, boundarySec) {
+  const config = PAIR_MAP[pair];
+  const candles = data && Array.isArray(data.candles) ? data.candles : [];
+  const last = candles.length ? candles[candles.length - 1] : null;
+  const prev = candles.length > 1 ? candles[candles.length - 2] : null;
+  const entry = [livePrice, last && last.close, market[pair] && market[pair].price, config.base]
+    .find(v => Number.isFinite(v) && v > 0) || config.base;
+  let direction = 'CALL';
+  if (last && prev) direction = last.close >= prev.close ? 'CALL' : 'PUT';
+  const atr = Math.max(config.pip * 2, entry * config.volatility * 10);
+  const indicators = [
+    { name: 'Trend + ADX', value: 'Sideways · ADX —', tone: 'neutral' },
+    { name: 'BOS/CHoCH', value: 'RANGE', tone: 'neutral' },
+    { name: 'Demand/Supply', value: 'No zone', tone: 'neutral' },
+    { name: 'Candle DNA', value: 'Neutral pattern · NEUTRAL', tone: 'neutral' },
+    { name: 'RVOL20', value: '—', tone: 'neutral' },
+    { name: 'EMA 9/21', value: 'Flat', tone: 'neutral' },
+    { name: 'RSI', value: '50.00', tone: 'neutral' },
+    { name: 'MACD', value: 'Flat', tone: 'neutral' },
+    { name: 'Data', value: data ? 'Cached candles' : 'Last price', tone: 'neutral' }
+  ];
+  const trend = { label: 'Sideways', bias: 'NEUTRAL', score: 0, detail: 'Fallback engine', structure: 'RANGE' };
+  const psych = {
+    bias: 'NEUTRAL', score: 0, bullCount: 0, bearCount: 0, active: null, patterns: [], cards: [],
+    structure: { label: 'RANGE' }, summary: 'Fallback'
+  };
+  const forecast = {
+    greenPct: direction === 'CALL' ? 51 : 49, redPct: direction === 'CALL' ? 49 : 51,
+    greenPct4: direction === 'CALL' ? 51 : 49, redPct4: direction === 'CALL' ? 49 : 51,
+    predictedColor: direction === 'CALL' ? 'green' : 'red', direction, pattern: 'Fallback',
+    bias: 'NEUTRAL', trend: 'Sideways', conflict: false,
+    explanation: 'Feed is retrying. Signal fired from the last known price and candle bias.'
+  };
+  const entryCandleTs = boundarySec - 60;
+  const expiryCandleTs = entryCandleTs + 60;
+  const expiryCloseTs = expiryCandleTs + 60;
+  const levels = {
+    resistances: [{ price: entry + atr }, { price: entry + atr * 2 }],
+    supports: [{ price: entry - atr }, { price: entry - atr * 2 }]
+  };
+  const debug = {
+    pair: pair, entryCandleTs: entryCandleTs,
+    entryOpen: last ? last.open : entry, entryClose: last ? last.close : entry,
+    entryCloseTs: expiryCandleTs, expiryCandleTs: expiryCandleTs, expiryCloseTs: expiryCloseTs,
+    rsi: 50, ema9: entry, ema21: entry, ema50: entry,
+    macd: 0, macdSignal: 0, macdHist: 0,
+    adx: null, adxObj: null, rvol: null, rvolObj: null,
+    structure: { status: 'RANGE', label: 'RANGE', tone: 'neutral', detail: 'Fallback' },
+    demandSupply: { demandTop: null, supplyBottom: null, nearSupport: false, nearResistance: false },
+    confidence: 51, direction: direction, threshold: state.settings.threshold,
+    rows: [], callCount: direction === 'CALL' ? 1 : 0, putCount: direction === 'CALL' ? 0 : 1, neutralCount: 1,
+    callWeight: direction === 'CALL' ? 1 : 0, putWeight: direction === 'CALL' ? 0 : 1,
+    totalWeight: 1, signed: direction === 'CALL' ? 1 : -1,
+    trend: trend, psych: psych, forecast: forecast, conflict: false
+  };
+  return {
+    pair: pair, entry: entry, atr: atr, rsi: 50, confidence: 51, direction: direction, conflict: false,
+    trend: trend, psych: psych, forecast: forecast, indicators: indicators, levels: levels,
+    entryCandleTs: entryCandleTs, expiryCandleTs: expiryCandleTs, expiryCloseTs: expiryCloseTs, debug: debug
+  };
+}
+
 // Start a new signal in the last second before the next 1m candle, or at the exact boundary.
-async function createNewSignal(boundaryMsArg) {
+// An immediate call fires at once. A failed fetch never blocks the signal.
+async function createNewSignal(boundaryMsArg, immediate) {
   clearNextTimer();
   const requestId = ++generationInFlight;
   const pair = chartPair;
   const config = PAIR_MAP[pair];
   if (!config) return;
   const startedAt = Date.now();
-  const boundaryMs = Number.isFinite(Number(boundaryMsArg)) ? Number(boundaryMsArg) : nextFireSlot(startedAt, true).boundaryMs;
-  if (startedAt > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
-    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
-    return;
-  }
-  // A longer-duration signal keeps the pair until it expires. Skip this slot only then.
-  if (state.active && state.active.endsAt > boundaryMs + 1500) {
-    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
-    return;
-  }
-  const boundarySec = Math.round(boundaryMs / 1000);
+  const imp = Boolean(immediate);
+  let boundaryMs = Number.isFinite(Number(boundaryMsArg)) ? Number(boundaryMsArg) : nextFireSlot(startedAt, true).boundaryMs;
+  if (boundaryMs <= startedAt) boundaryMs = nextFireSlot(startedAt, true).boundaryMs;
 
   state.result = null;
   state.wait = null;
-  state.status = { kind: feedState.status === 'error' ? 'retrying' : 'loading' };
+  state.status = { kind: 'loading' };
   updateFeedLabel();
   renderLive();
 
-  let data;
+  let data = null;
+  let fetchFailed = false;
   try {
     data = await fetchPairData(pair, { force: true });
   } catch (error) {
-    if (requestId !== generationInFlight || pair !== chartPair) return;
+    fetchFailed = true;
     feedState.status = 'error';
     feedState.error = String(error && error.message ? error.message : error);
-    state.status = { kind: 'retrying' };
-    renderLive();
-    if (state.active && Date.now() >= state.active.endsAt - PRE_FIRE_MS) resolveActiveSignal();
-    else if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
-    return;
+    data = feedCache[pair] || null;
+    updateFeedLabel();
   }
-  if (requestId !== generationInFlight || pair !== chartPair) return;
-
-  // Wait for the last second of the current candle before asking for the live tick.
-  const waitMs = (boundaryMs - PRE_FIRE_MS) - Date.now();
-  if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
   if (requestId !== generationInFlight || pair !== chartPair) return;
 
   let liveQuote = {};
   try { liveQuote = await fetchTvPrices([pair]); } catch (error) { liveQuote = {}; }
   if (requestId !== generationInFlight || pair !== chartPair) return;
 
-  // Never enter late: accept only the last second before the candle or the exact close boundary.
-  if (Date.now() > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
-    state.status = { kind: 'loading' };
-    renderLive();
-    if (state.active && Date.now() >= state.active.endsAt - 100) resolveActiveSignal();
-    else if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
-    return;
+  // Scheduled slots fire in the last second before the minute boundary. Immediate fires do not wait.
+  if (!imp) {
+    const waitMs = (boundaryMs - PRE_FIRE_MS) - Date.now();
+    if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
+    if (requestId !== generationInFlight || pair !== chartPair) return;
   }
+  // A late slot never blocks. Fire now for the current candle.
+  if (Date.now() > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
+    boundaryMs = nextFireSlot(Date.now(), true).boundaryMs;
+  }
+  const boundarySec = Math.round(boundaryMs / 1000);
 
-  feedState.status = 'ok';
-  feedState.error = '';
-  updateMarketFromData(pair, data);
-  paintTicker(false);
+  if (data) {
+    feedState.status = fetchFailed ? 'error' : 'ok';
+    if (!fetchFailed) feedState.error = '';
+    updateMarketFromData(pair, data);
+    paintTicker(false);
+  }
   if (pair === chartPair) updateChartPill();
 
-  const livePrice = Number.isFinite(Number(liveQuote[pair])) && Number(liveQuote[pair]) > 0
-    ? Number(liveQuote[pair])
-    : (data.forming && Number.isFinite(Number(data.forming.close)) && Number(data.forming.close) > 0 ? Number(data.forming.close) : data.price);
+  const livePriceRaw = Number(liveQuote[pair]);
+  const cachedForming = data && data.forming && Number.isFinite(Number(data.forming.close)) ? Number(data.forming.close) : NaN;
+  const marketPrice = market[pair] && Number.isFinite(Number(market[pair].price)) ? Number(market[pair].price) : NaN;
+  const lastCandle = data && Array.isArray(data.candles) && data.candles.length ? data.candles[data.candles.length - 1] : null;
+  const livePrice = [livePriceRaw, cachedForming, (data ? Number(data.price) : NaN), marketPrice, lastCandle && lastCandle.close, config.base]
+    .find(v => Number.isFinite(v) && v > 0) || config.base;
 
-  // Move the previous signal to background settlement on the real closed candles.
-  // This lets one CALL/PUT fire on every single 1-minute boundary.
-  if (state.active) {
-    const prev = state.active;
-    state.active = null;
-    settleSignalWithClosedCandles(prev);
-  }
+  const prev = state.active;
+  state.active = null;
+  if (prev) settleSignalWithClosedCandles(prev);
 
   let setup = null;
-  try {
-    setup = evaluateSetup(pair, data.candles, { price: livePrice, ts: nowSec(), forming: data.forming || null, boundarySec: boundarySec });
-  } catch (error) {
-    setup = null;
+  if (data && Array.isArray(data.candles) && data.candles.length >= 60) {
+    try {
+      setup = evaluateSetup(pair, data.candles, { price: livePrice, ts: nowSec(), forming: data.forming || null, boundarySec: boundarySec });
+    } catch (error) {
+      setup = null;
+    }
   }
+  if (!setup) setup = buildFallbackSetup(pair, data, livePrice, boundarySec);
   if (setup && setup.debug) latestDebug = setup.debug;
-  if (!setup) {
-    state.status = { kind: 'loading' };
-    state.wait = null;
-    renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
-    return;
-  }
 
   const threshold = clamp(Math.round(Number(state.settings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
   // No WAIT gate: the engine always returns the stronger weighted side (CALL or PUT).
-
   const now = Date.now();
   const rawDuration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
   const candleCount = Math.max(1, Math.round(rawDuration / 60));
   const duration = candleCount * 60;
   const lines = chooseLines(pair, setup.entry, setup.direction, setup.levels.resistances, setup.levels.supports, setup.atr);
-  // Entry candle is the candle closing at the boundary; expiry is the next candle close (60s aligned).
   const entryCandleTs = boundarySec - 60;
   const expiryCandleTs = entryCandleTs + duration;
   const expiryCloseTs = expiryCandleTs + 60;
@@ -3044,7 +3081,10 @@ async function feedTick() {
       renderLiveCard();
     }
   } catch (error) {
-    // Keep the last good price. The next tick tries again.
+    // Keep the last good price. The feed label shows Retrying. Signals never stop.
+    feedState.status = 'error';
+    feedState.error = String(error && error.message ? error.message : error);
+    updateFeedLabel();
   }
 }
 
@@ -3079,13 +3119,8 @@ function renderLiveCard() {
     confEl.hidden = false;
     confEl.textContent = signal.confidence + '% confidence';
     box.className = 'signal-box is-live';
-    if (feedState.status === 'error') {
-      $('resultAt').textContent = 'Retrying...';
-      boxSub.textContent = 'Live feed lost. Retrying every 5 seconds. Entry ' + formatPrice(signal.pair, signal.entryPrice);
-    } else {
-      $('resultAt').textContent = 'Result at ' + formatTime(signal.endsAt);
-      boxSub.textContent = 'Entry ' + formatPrice(signal.pair, signal.entryPrice) + ' · ' + signal.duration + ' second expiry';
-    }
+    $('resultAt').textContent = 'Result at ' + formatTime(signal.endsAt);
+    boxSub.textContent = 'Entry ' + formatPrice(signal.pair, signal.entryPrice) + ' · ' + signal.duration + ' second expiry';
     $('entryPrice').textContent = formatPrice(signal.pair, signal.entryPrice);
     $('expiryDuration').textContent = signal.duration + 's';
     actions.hidden = true;
@@ -3116,11 +3151,9 @@ function renderLiveCard() {
     return;
   }
 
-  // No live signal and no result yet: loading, retrying, WAIT, or paused.
-  const status = state.status || { kind: state.settings.autoGenerate ? 'loading' : 'paused' };
+  // No live signal yet: start one at once. Never show a wait screen.
   const autoOn = state.settings.autoGenerate;
-  const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
-  pairEl.textContent = waiting ? waiting.pair : chartPair;
+  pairEl.textContent = chartPair;
   dirEl.hidden = true;
   confEl.hidden = true;
   box.className = 'signal-box is-idle';
@@ -3130,20 +3163,15 @@ function renderLiveCard() {
   $('expiryDuration').textContent = state.settings.duration + 's';
   actions.hidden = false;
 
-  if (status.kind === 'retrying') {
-    $('resultAt').textContent = 'Retrying in 5s…';
-    boxMain.textContent = 'Retrying...';
-    boxSub.textContent = 'Live data is not available. Trying again every 5 seconds.';
-    manual.textContent = 'Retry Now';
-  } else if (!autoOn) {
+  if (!autoOn) {
     $('resultAt').textContent = 'Auto signals paused';
     boxMain.textContent = 'AUTO SIGNALS PAUSED';
     boxSub.textContent = 'Turn on auto-generate in Settings, or start a signal below.';
     manual.textContent = 'Generate Signal';
   } else {
-    $('resultAt').textContent = 'Preparing…';
-    boxMain.textContent = 'PREPARING SIGNAL…';
-    boxSub.textContent = 'Next CALL/PUT fires in the last second before the next 1-minute candle for ' + chartPair + '.';
+    $('resultAt').textContent = 'Starting…';
+    boxMain.textContent = 'STARTING SIGNAL…';
+    boxSub.textContent = 'Firing CALL/PUT now for ' + chartPair + '.';
     manual.textContent = 'Generate Signal';
   }
   updateFeedLabel();
@@ -3264,23 +3292,12 @@ function renderReason() {
   const chips = $('reasonChips');
 
   if (!signal) {
-    const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
-    if (waiting && waiting.indicators && waiting.indicators.length) {
-      badge.className = 'badge neutral';
-      badge.textContent = 'PREPARING';
-      chips.hidden = true;
-      $('reasonText').textContent = waiting.reason;
-      $('indicatorChips').innerHTML = waiting.indicators.map(item =>
-        '<span class="ind-chip ' + item.tone + '"><span class="ind-name">' + item.name + '</span><span class="ind-val">' + item.value + '</span></span>'
-      ).join('');
-      return;
-    }
     badge.className = 'badge neutral';
     badge.textContent = 'LOADING';
     chips.hidden = true;
     $('reasonText').textContent = feedState.status === 'error'
-      ? 'Live data is not available. Retrying every 5 seconds.'
-      : 'Preparing the next instant CALL/PUT signal.';
+      ? 'Feed is retrying. The signal uses the last known price.'
+      : 'Starting the instant CALL/PUT signal.';
     $('indicatorChips').innerHTML = '';
     return;
   }
@@ -3349,7 +3366,7 @@ function debugRowsHtml(debug) {
   }
   if (debug.psych) {
     html += '<div class="debug-section"><h3>Recent candle DNA</h3>' +
-      '<div class="debug-kv"><span class="k">Locked pattern</span><span class="v">' + (debug.psych.active ? debug.psych.active.name : 'No clear pattern') + ' · ' + debug.psych.bias + '</span></div>' +
+      '<div class="debug-kv"><span class="k">Locked pattern</span><span class="v">' + (debug.psych.active ? debug.psych.active.name : 'Neutral pattern') + ' · ' + debug.psych.bias + '</span></div>' +
       '<div class="debug-kv"><span class="k">Structure</span><span class="v">' + debug.psych.structure.label + ' · bull ' + debug.psych.bullCount + ' / bear ' + debug.psych.bearCount + '</span></div>' +
       '<div class="debug-kv"><span class="k">DNA score</span><span class="v">' + debug.psych.score.toFixed(2) + '</span></div>' +
     '</div>';
@@ -3361,7 +3378,7 @@ function debugRowsHtml(debug) {
       '<div class="debug-kv"><span class="k">BOS / CHoCH</span><span class="v">' + (debug.structure ? escapeHtml(debug.structure.status + ' · ' + debug.structure.detail) : '—') + '</span></div>' +
       '<div class="debug-kv"><span class="k">Demand zone</span><span class="v">' + (debug.demandSupply && debug.demandSupply.demandTop != null ? 'support ± 0.25 ATR up to ' + Number(debug.demandSupply.demandTop).toFixed(5) : '—') + (debug.demandSupply && debug.demandSupply.nearSupport ? ' · NEAR_SUPPORT' : '') + '</span></div>' +
       '<div class="debug-kv"><span class="k">Supply zone</span><span class="v">' + (debug.demandSupply && debug.demandSupply.supplyBottom != null ? 'resistance ± 0.25 ATR down to ' + Number(debug.demandSupply.supplyBottom).toFixed(5) : '—') + (debug.demandSupply && debug.demandSupply.nearResistance ? ' · NEAR_RESISTANCE' : '') + '</span></div>' +
-      '<div class="debug-kv"><span class="k">Active pattern</span><span class="v">' + (debug.psych && debug.psych.active ? escapeHtml(debug.psych.active.name) + ' · ' + escapeHtml(debug.psych.active.bias) + (debug.psych.active.detail ? ' · ' + escapeHtml(debug.psych.active.detail) : '') : 'No clear pattern') + '</span></div>' +
+      '<div class="debug-kv"><span class="k">Active pattern</span><span class="v">' + (debug.psych && debug.psych.active ? escapeHtml(debug.psych.active.name) + ' · ' + escapeHtml(debug.psych.active.bias) + (debug.psych.active.detail ? ' · ' + escapeHtml(debug.psych.active.detail) : '') : 'Neutral pattern') + '</span></div>' +
       '<div class="debug-kv"><span class="k">Patterns detected</span><span class="v">' + (debug.psych && debug.psych.patterns ? debug.psych.patterns.map(p => escapeHtml(p.name + ' (' + p.bias + ')')).join(', ') || 'none' : '—') + '</span></div>' +
     '</div>';
   }
@@ -3370,7 +3387,7 @@ function debugRowsHtml(debug) {
       '<div class="debug-kv"><span class="k">Next 3 candles</span><span class="v">' + debug.forecast.greenPct + '% green / ' + debug.forecast.redPct + '% red</span></div>' +
       '<div class="debug-kv"><span class="k">Next 4 candles</span><span class="v">' + debug.forecast.greenPct4 + '% green / ' + debug.forecast.redPct4 + '% red</span></div>' +
       '<div class="debug-kv"><span class="k">Preview</span><span class="v">' + escapeHtml(debug.forecast.direction) + ' · ' + escapeHtml(debug.forecast.pattern) + '</span></div>' +
-      (debug.conflict ? '<div class="debug-rule">Trend and candle psychology conflict. No WAIT: the stronger weighted side (' + escapeHtml(debug.direction || debug.forecast.direction) + ') is used.</div>' : '') +
+      (debug.conflict ? '<div class="debug-rule">Trend and candle psychology conflict. The stronger weighted side (' + escapeHtml(debug.direction || debug.forecast.direction) + ') is used.</div>' : '') +
     '</div>';
   }
   return html;
@@ -3382,9 +3399,8 @@ function renderDebug() {
   if (!body) return;
   const signal = state.active;
   const result = state.result;
-  const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
   let debug = null;
-  let label = 'WAITING';
+  let label = 'SYNCING';
   let ruleText = null;
   if (signal) {
     debug = signal.debug;
@@ -3401,9 +3417,6 @@ function renderDebug() {
     ruleText = (result.direction === 'CALL' ? 'CALL' : 'PUT') + ' wins if expiry ' + (result.direction === 'CALL' ? '>' : '<') + ' entry; tie = LOSS. ' +
       'entry ' + Number(entryP).toFixed(5) + ' -> expiry ' + Number(exitP).toFixed(5) + ' = ' + (diff > 0 ? '+' : '') + diff.toFixed(5) + ' -> ' + result.result +
       (result.exitSource ? ' (source: ' + result.exitSource + ')' : '');
-  } else if (waiting) {
-    debug = waiting.debug;
-    label = 'PREPARING';
   }
   if (debug) {
     if (result && !signal) {
@@ -3419,7 +3432,7 @@ function renderDebug() {
     if (debug.threshold == null) debug.threshold = state.settings.threshold;
     body.innerHTML = debugRowsHtml(debug) + (ruleText ? '<div class="debug-rule">' + ruleText + '</div>' : '');
   } else {
-    body.innerHTML = '<p class="debug-empty">Waiting for the next evaluation.</p>';
+    body.innerHTML = '<p class="debug-empty">Loading indicator values.</p>';
   }
   if (status) {
     status.className = 'badge ' + (label === 'WIN' ? 'win' : label === 'LOSS' ? 'loss' : label === 'LIVE' ? 'live' : 'neutral');
@@ -3430,8 +3443,6 @@ function renderDebug() {
 function getCurrentDebug() {
   if (state.active && state.active.debug) return state.active.debug;
   if (state.result && state.result.debug) return state.result.debug;
-  const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
-  if (waiting && waiting.debug) return waiting.debug;
   return latestDebug;
 }
 
@@ -3443,13 +3454,13 @@ function renderDna() {
   const trend = debug && debug.trend;
   const psych = debug && debug.psych;
   if (!trend || !psych) {
-    trendBox.innerHTML = '<span class="dna-empty">Waiting for candle data.</span>';
+    trendBox.innerHTML = '<span class="dna-empty">Loading candle data.</span>';
     cardsEl.innerHTML = '';
     patternsEl.innerHTML = '';
     lockedEl.className = 'dna-locked';
     lockedEl.textContent = 'LOCKED: —';
     badge.className = 'badge neutral';
-    badge.textContent = 'WAITING';
+    badge.textContent = 'SYNCING';
     return;
   }
   const trendCls = trend.bias === 'BULL' ? 'bull' : trend.bias === 'BEAR' ? 'bear' : 'neutral';
@@ -3483,7 +3494,7 @@ function renderDna() {
   });
   patternsEl.innerHTML = chips.join('');
 
-  const activeName = active ? active.name : 'No clear pattern';
+  const activeName = active ? active.name : 'Neutral pattern';
   const lockedCls = psych.bias === 'BULL' ? 'bull' : psych.bias === 'BEAR' ? 'bear' : '';
   lockedEl.className = 'dna-locked ' + lockedCls;
   lockedEl.textContent = 'LOCKED: ' + activeName.toUpperCase() + ' · ' + (psych.bias === 'NEUTRAL' ? 'NEUTRAL' : psych.bias) +
@@ -3507,7 +3518,7 @@ function renderForecast() {
     prob.textContent = 'Next 3 candles: —';
     prob4.textContent = 'Next 4 candles: —';
     pattern.textContent = 'Pattern: —';
-    explain.textContent = 'Waiting for the first evaluation.';
+    explain.textContent = 'Loading market data.';
     return;
   }
   const direction = fc.direction === 'CALL' ? 'CALL' : 'PUT';
@@ -3724,7 +3735,7 @@ function resetStats() {
   saveState();
   renderLive();
   showToast('Stats reset.');
-  if (state.settings.autoGenerate) scheduleNextSignal();
+  if (state.settings.autoGenerate) createNewSignal(null, true);
 }
 
 /* ================================================================
@@ -3756,15 +3767,9 @@ function bindEvents() {
     if (nextButton) nextButton.focus();
   });
 
-  // Manual generate / next signal button. It waits for the next 1s-early entry window.
+  // Manual generate button fires a signal at once.
   $('manualSignalBtn').addEventListener('click', () => {
-    if (state.active) return;
-    clearNextTimer();
-    state.result = null;
-    state.wait = null;
-    state.status = { kind: 'loading' };
-    renderLive();
-    scheduleNextSignal({ force: true });
+    createNewSignal(null, true);
   });
 
   // Chart controls. The selected pair is also the signal pair.
@@ -3806,7 +3811,8 @@ function bindEvents() {
     state.settings.autoGenerate = event.target.checked;
     saveState();
     if (state.settings.autoGenerate) {
-      if (!state.active) scheduleNextSignal();
+      if (!state.active || state.active.endsAt <= Date.now()) createNewSignal(null, true);
+      else scheduleNextSignal({ skipCurrent: true });
     } else {
       clearNextTimer();
       if (!state.active && !state.result) {
@@ -3868,7 +3874,7 @@ function setSelectedPair(pair) {
   lastResolvedId = null;
   saveState();
   renderLive();
-  if (state.settings.autoGenerate) scheduleNextSignal();
+  if (state.settings.autoGenerate) createNewSignal(null, true);
 }
 
 function init() {
@@ -3900,9 +3906,12 @@ function init() {
   window.setInterval(refreshTickerAll, TICKER_ALL_REFRESH);
   liveTick();
 
-  // Schedule the next 1s-early entry window. An active signal expires on that boundary.
-  if (state.settings.autoGenerate) scheduleNextSignal();
-  if (state.active && state.active.endsAt <= Date.now()) liveTick();
+  // Fire now if there is no live signal. Then keep firing at each minute boundary.
+  if (state.settings.autoGenerate) {
+    const hasLive = state.active && state.active.endsAt > Date.now() + 1200;
+    if (hasLive) scheduleNextSignal();
+    else createNewSignal(null, true);
+  } else if (state.active && state.active.endsAt <= Date.now()) liveTick();
   refreshTickerAll();
 }
 
