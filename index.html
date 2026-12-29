@@ -869,7 +869,7 @@
             <aside class="prediction-card" id="predictionCard" aria-label="Next 3 to 4 candles prediction preview">
               <div class="pred-top">
                 <span class="eyebrow">Next 3-4 Candles</span>
-                <span class="pred-badge" id="predBadge">WAIT</span>
+                <span class="pred-badge" id="predBadge">—</span>
               </div>
               <div class="pred-main">
                 <div class="pred-candle-wrap"><div class="pred-candle" id="predCandle"><i></i><b></b></div></div>
@@ -955,7 +955,7 @@
               <p class="eyebrow">Why this trade?</p>
               <h2 id="reasonTitle">Signal Reason</h2>
             </div>
-            <span class="badge neutral" id="reasonStatus">WAITING</span>
+            <span class="badge neutral" id="reasonStatus">LOADING</span>
           </div>
           <div class="reason-chips" id="reasonChips" hidden>
             <span class="reason-chip dir call" id="reasonDirection">CALL ▲</span>
@@ -1568,7 +1568,9 @@ function cleanCandles(raw) {
     if (![o, h, l, cl].every(x => Number.isFinite(x) && x > 0)) continue;
     const ts = Math.trunc(Number(c.ts));
     if (!Number.isFinite(ts)) continue;
-    seen.set(ts, { ts: ts, open: o, high: Math.max(h, o, cl), low: Math.min(l, o, cl), close: cl });
+    const tv = Number(c.tickVolume), vv = Number(c.volume);
+    const volume = Number.isFinite(tv) && tv > 0 ? tv : (Number.isFinite(vv) && vv > 0 ? vv : null);
+    seen.set(ts, { ts: ts, open: o, high: Math.max(h, o, cl), low: Math.min(l, o, cl), close: cl, volume: volume });
   }
   return [...seen.values()].sort((a, b) => a.ts - b.ts);
 }
@@ -1607,12 +1609,13 @@ async function fetchBiquote(config) {
     if (!Number.isFinite(ts)) continue;
     if (bar.isOpen === true) {
       const fo = Number(bar.open), fh = Number(bar.high), fl = Number(bar.low), fc = Number(bar.close);
+      const ftv = Number(bar.tickVolume), fvv = Number(bar.volume);
       if ([fo, fh, fl, fc].every(x => Number.isFinite(x) && x > 0)) {
-        forming = { ts: ts, open: fo, high: Math.max(fh, fo, fc), low: Math.min(fl, fo, fc), close: fc };
+        forming = { ts: ts, open: fo, high: Math.max(fh, fo, fc), low: Math.min(fl, fo, fc), close: fc, volume: Number.isFinite(ftv) && ftv > 0 ? ftv : (Number.isFinite(fvv) && fvv > 0 ? fvv : null) };
       }
       continue; // keep the forming candle separate; only closed candles feed indicators
     }
-    raw.push({ ts: ts, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
+    raw.push({ ts: ts, open: bar.open, high: bar.high, low: bar.low, close: bar.close, volume: bar.volume, tickVolume: bar.tickVolume });
   }
   const candles = cleanCandles(raw);
   if (candles.length < 60) throw new Error('biquote returned too few closed candles');
@@ -1640,7 +1643,7 @@ async function fetchTwelveData(config) {
   for (const row of j.values) {
     const ts = parseUtcDateTime(String(row.datetime || ''));
     if (!Number.isFinite(ts)) continue;
-    raw.push({ ts: ts, open: row.open, high: row.high, low: row.low, close: row.close });
+    raw.push({ ts: ts, open: row.open, high: row.high, low: row.low, close: row.close, volume: row.volume });
   }
   const candles = cleanCandles(raw);
   // The newest Twelve Data row is the forming candle. Keep it separate.
@@ -1928,6 +1931,134 @@ function atrCalc(candles, period) {
   return atr;
 }
 
+// Wilder ADX(14). 25+ = strong trend, below 20 = weak trend.
+function adxCalc(candles, period) {
+  period = period || 14;
+  const n = candles.length;
+  if (n < period * 2 + 2) return null;
+  const tr = new Array(n).fill(0), pdm = new Array(n).fill(0), ndm = new Array(n).fill(0);
+  for (let i = 1; i < n; i++) {
+    const c = candles[i], p = candles[i - 1];
+    const up = c.high - p.high, dn = p.low - c.low;
+    pdm[i] = up > dn && up > 0 ? up : 0;
+    ndm[i] = dn > up && dn > 0 ? dn : 0;
+    tr[i] = Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close));
+  }
+  let trS = 0, pdmS = 0, ndmS = 0;
+  for (let i = 1; i <= period; i++) { trS += tr[i]; pdmS += pdm[i]; ndmS += ndm[i]; }
+  const dxs = [];
+  let lastPDI = 0, lastNDI = 0;
+  for (let i = period + 1; i < n; i++) {
+    trS = trS - trS / period + tr[i];
+    pdmS = pdmS - pdmS / period + pdm[i];
+    ndmS = ndmS - ndmS / period + ndm[i];
+    const pdi = trS > 0 ? 100 * pdmS / trS : 0;
+    const ndi = trS > 0 ? 100 * ndmS / trS : 0;
+    const sum = pdi + ndi;
+    dxs.push(sum > 0 ? 100 * Math.abs(pdi - ndi) / sum : 0);
+    lastPDI = pdi; lastNDI = ndi;
+  }
+  if (!dxs.length) return null;
+  let adx = 0;
+  if (dxs.length >= period) {
+    for (let i = 0; i < period; i++) adx += dxs[i];
+    adx /= period;
+    for (let i = period; i < dxs.length; i++) adx = (adx * (period - 1) + dxs[i]) / period;
+  } else {
+    adx = dxs.reduce((s, v) => s + v, 0) / dxs.length;
+  }
+  return { adx: adx, plusDI: lastPDI, minusDI: lastNDI };
+}
+
+// RVOL20 = last candle volume / 20-SMA volume. Uses tick volume when the feed provides it.
+// FX feeds without volume use candle range as a clearly-labelled proxy.
+function rvolCalc(candles, period) {
+  period = period || 20;
+  const n = candles.length;
+  if (n < 3) return null;
+  const start = Math.max(0, n - period - 1);
+  let hasRealVolume = false;
+  const rawVols = [];
+  for (let i = start; i < n; i++) {
+    const v = Number(candles[i].volume);
+    if (Number.isFinite(v) && v > 0) { hasRealVolume = true; rawVols.push(v); }
+    else rawVols.push(null);
+  }
+  const proxy = !hasRealVolume || rawVols[rawVols.length - 1] == null;
+  let series = rawVols;
+  if (proxy) {
+    series = [];
+    for (let i = start; i < n; i++) {
+      const c = candles[i];
+      series.push(Math.max(c.high - c.low, 1e-12));
+    }
+  }
+  const last = series[series.length - 1];
+  const base = series.slice(0, series.length - 1).filter(v => v != null);
+  if (!(last > 0) || !base.length) return null;
+  const window = base.slice(-period);
+  const avg = window.reduce((s, v) => s + v, 0) / window.length;
+  return { rvol: avg > 0 ? last / avg : 0, avg: avg, last: last, proxy: proxy };
+}
+
+// BOS / CHoCH market structure from confirmed swing highs and lows.
+function analyzeMarketStructure(candles, atr) {
+  const n = candles.length;
+  const start = Math.max(3, n - 120);
+  const wing = 2;
+  const highs = [], lows = [];
+  for (let i = start; i < n - wing - 1; i++) {
+    let isHigh = true, isLow = true;
+    const tol = Math.max((Number.isFinite(atr) ? atr : 0) * 0.05, candles[i].close * 1e-6);
+    for (let j = i - wing; j <= i + wing; j++) {
+      if (j === i) continue;
+      if (candles[j].high > candles[i].high + tol) isHigh = false;
+      if (candles[j].low < candles[i].low - tol) isLow = false;
+    }
+    if (isHigh) highs.push({ i: i, price: candles[i].high });
+    if (isLow) lows.push({ i: i, price: candles[i].low });
+  }
+  const last = candles[n - 1];
+  const close = last.close;
+  const h1 = highs[highs.length - 1] || null, h2 = highs[highs.length - 2] || null;
+  const l1 = lows[lows.length - 1] || null, l2 = lows[lows.length - 2] || null;
+  const hh = h1 && h2 ? (h1.price > h2.price ? 1 : h1.price < h2.price ? -1 : 0) : 0;
+  const ll = l1 && l2 ? (l1.price > l2.price ? 1 : l1.price < l2.price ? -1 : 0) : 0;
+  let structure = 'Mixed';
+  if (hh > 0 && ll > 0) structure = 'HH/HL';
+  else if (hh < 0 && ll < 0) structure = 'LH/LL';
+  else if (hh > 0) structure = 'HH';
+  else if (ll > 0) structure = 'HL';
+  else if (hh < 0) structure = 'LH';
+  else if (ll < 0) structure = 'LL';
+  const priorUp = Boolean(h1 && h2 && l1 && l2 && h1.price > h2.price && l1.price > l2.price);
+  const priorDown = Boolean(h1 && h2 && l1 && l2 && h1.price < h2.price && l1.price < l2.price);
+  const resistance = h1 ? h1.price : null;
+  const support = l1 ? l1.price : null;
+  let status = 'RANGE', tone = 'neutral', detail = '';
+  const fmt = (v) => Number(v).toFixed(5);
+  if (resistance != null && close > resistance) {
+    if (priorDown) { status = 'CHoCH_UP'; detail = 'close ' + fmt(close) + ' broke resistance ' + fmt(resistance) + ' after a downtrend'; }
+    else { status = 'BOS_UP'; detail = 'close ' + fmt(close) + ' broke resistance ' + fmt(resistance); }
+    tone = 'bull';
+  } else if (support != null && close < support) {
+    if (priorUp) { status = 'CHoCH_DOWN'; detail = 'close ' + fmt(close) + ' broke support ' + fmt(support) + ' after an uptrend'; }
+    else { status = 'BOS_DOWN'; detail = 'close ' + fmt(close) + ' broke support ' + fmt(support); }
+    tone = 'bear';
+  } else if (structure === 'HH/HL') {
+    status = 'HH/HL'; tone = 'bull'; detail = 'swing highs and lows rise';
+  } else if (structure === 'LH/LL') {
+    status = 'LH/LL'; tone = 'bear'; detail = 'swing highs and lows fall';
+  } else {
+    detail = 'price stays between ' + (support != null ? fmt(support) : '-') + ' and ' + (resistance != null ? fmt(resistance) : '-');
+  }
+  return {
+    status: status, tone: tone, structure: structure, priorUp: priorUp, priorDown: priorDown,
+    resistance: resistance, support: support, detail: detail,
+    hh: hh, hl: ll, lh: 0, ll: ll
+  };
+}
+
 function lastValue(arr) {
   for (let i = arr.length - 1; i >= 0; i--) {
     if (arr[i] != null && Number.isFinite(arr[i])) return arr[i];
@@ -2039,6 +2170,15 @@ function detectCandlePatterns(candles, atr) {
     const bearEngulf = p.bull && c.bear && c.open >= p.close && c.close <= p.open && c.body > p.body;
     if (bullEngulf) push('Bullish Engulfing', 'BULL', 5, 2, 'multi', 'bull body engulfs the prior bear body');
     if (bearEngulf) push('Bearish Engulfing', 'BEAR', 5, 2, 'multi', 'bear body engulfs the prior bull body');
+    const midpoint = (p.open + p.close) / 2;
+    const piercing = p.bear && c.bull && c.open < p.close && c.close > midpoint && c.close < p.open && c.body > p.body * 0.5;
+    const darkCloud = p.bull && c.bear && c.open > p.close && c.close < midpoint && c.close > p.open && c.body > p.body * 0.5;
+    if (piercing) push('Piercing', 'BULL', 4, 2, 'multi', 'bull close pierces above the midpoint of the prior bear body');
+    if (darkCloud) push('Dark Cloud', 'BEAR', 4, 2, 'multi', 'bear close pierces below the midpoint of the prior bull body');
+    const bullHarami = p.bear && c.bull && c.open > p.close && c.close < p.open && c.body < p.body * 0.7;
+    const bearHarami = p.bull && c.bear && c.open < p.close && c.close > p.open && c.body < p.body * 0.7;
+    if (bullHarami) push('Bullish Harami', 'BULL', 4, 2, 'multi', 'small bull body inside the prior bear body');
+    if (bearHarami) push('Bearish Harami', 'BEAR', 4, 2, 'multi', 'small bear body inside the prior bull body');
     if (c.high <= p.high && c.low >= p.low) push('Inside Bar', 'NEUTRAL', 4, 2, 'multi', 'last candle stays inside the prior range');
     const lowTouch = Math.abs(c.low - p.low) <= tol || (p2 && Math.abs(c.low - p2.low) <= tol);
     const highTouch = Math.abs(c.high - p.high) <= tol || (p2 && Math.abs(c.high - p2.high) <= tol);
@@ -2047,6 +2187,7 @@ function detectCandlePatterns(candles, atr) {
   }
 
   // Single-candle patterns on the last closed candle.
+  if (c.bodyRatio > 0.7) push(c.bull ? 'Long Bull Candle' : 'Long Bear Candle', c.bull ? 'BULL' : 'BEAR', 2, 1, 'single', 'large body shows strong conviction');
   if (c.bodyRatio < 0.1) push('Doji', 'NEUTRAL', 3, 1, 'single', 'very small body: indecision');
   else if (c.bodyRatio > 0.82 && c.upperRatio < 0.06 && c.lowerRatio < 0.06) {
     push(c.bull ? 'Bullish Marubozu' : 'Bearish Marubozu', c.bull ? 'BULL' : 'BEAR', 3, 1, 'single', 'strong body with almost no wicks');
@@ -2226,7 +2367,10 @@ function evaluateSetup(pair, candles, live) {
       const open = forming && Number.isFinite(Number(forming.open)) && Number(forming.open) > 0 ? Number(forming.open) : prev.close;
       const high = Math.max(open, livePrice, forming && Number.isFinite(Number(forming.high)) ? Number(forming.high) : livePrice);
       const low = Math.min(open, livePrice, forming && Number.isFinite(Number(forming.low)) ? Number(forming.low) : livePrice);
-      last = { ts: entryCandleTs, open: open, high: high, low: low, close: livePrice };
+      const liveVolume = forming && Number.isFinite(Number(forming.volume)) && Number(forming.volume) > 0
+        ? Number(forming.volume)
+        : (prev && Number.isFinite(Number(prev.volume)) && Number(prev.volume) > 0 ? Number(prev.volume) : null);
+      last = { ts: entryCandleTs, open: open, high: high, low: low, close: livePrice, volume: liveVolume };
       evalCandles = baseList.concat([last]);
     }
   }
@@ -2245,8 +2389,9 @@ function evaluateSetup(pair, candles, live) {
   const psarArr = parabolicSAR(evalCandles, 0.02, 0.2);
   const psar = lastValue(psarArr);
   if ([ema9, ema21, ema50, rsi, macdHist, macdLine, macdSignal, bU, bM, bL, atr, psar].some(v => v == null) || atr <= 0) return null;
-  const trend = analyzeTrend(closed, atr);
-  const psych = analyzeCandlePsychology(closed, atr);
+  // Evaluate trend and candle psychology on the closed candles plus the final-second entry candle.
+  const trend = analyzeTrend(evalCandles, atr);
+  const psych = analyzeCandlePsychology(evalCandles, atr);
 
   const chips = [];
   const weights = [];
@@ -2260,24 +2405,55 @@ function evaluateSetup(pair, candles, live) {
   const levels = findLevels(evalCandles, entry, atr);
   const nearestRes = levels.resistances[0] || null;
   const nearestSup = levels.supports[0] || null;
-  const nearZone = atr * 0.45;
-  let srLabel = 'Between levels', srVoteTone = 'neutral', srPrice = null, srSide = null;
-  if (nearestSup && entry - nearestSup.price <= nearZone) { srLabel = 'Support bounce'; srVoteTone = 'bull'; srPrice = nearestSup.price; srSide = 'S'; }
-  else if (nearestRes && nearestRes.price - entry <= nearZone) { srLabel = 'Resistance rejection'; srVoteTone = 'bear'; srPrice = nearestRes.price; srSide = 'R'; }
-  else if (!nearestRes) { srLabel = 'Above resistance'; srVoteTone = 'bull'; srPrice = null; srSide = 'R'; }
-  else if (!nearestSup) { srLabel = 'Below support'; srVoteTone = 'bear'; srPrice = null; srSide = 'S'; }
-  add('S/R Line', srLabel, srVoteTone, 1.0, 'nearest ' + (srSide || '-') + (srPrice != null ? ' ' + srPrice.toFixed(5) : '') + ', entry ' + entry.toFixed(5));
+  // Demand zone = support +/- 0.25 ATR. Supply zone = resistance +/- 0.25 ATR.
+  const demandTop = nearestSup ? nearestSup.price + atr * 0.25 : null;
+  const supplyBottom = nearestRes ? nearestRes.price - atr * 0.25 : null;
+  const nearSupport = nearestSup ? (entry <= demandTop || Math.abs(entry - nearestSup.price) <= entry * 0.01) : false;
+  const nearResistance = nearestRes ? (entry >= supplyBottom || Math.abs(nearestRes.price - entry) <= entry * 0.01) : false;
+  let srLabel = 'Between zones', srVoteTone = 'neutral', srPrice = null, srSide = null;
+  if (nearSupport && !nearResistance) { srLabel = 'NEAR_SUPPORT'; srVoteTone = 'bull'; srPrice = nearestSup.price; srSide = 'S'; }
+  else if (nearResistance && !nearSupport) { srLabel = 'NEAR_RESISTANCE'; srVoteTone = 'bear'; srPrice = nearestRes.price; srSide = 'R'; }
+  else if (nearSupport && nearResistance) {
+    const distSup = Math.abs(entry - nearestSup.price), distRes = Math.abs(nearestRes.price - entry);
+    if (distSup <= distRes) { srLabel = 'NEAR_SUPPORT'; srVoteTone = 'bull'; srPrice = nearestSup.price; srSide = 'S'; }
+    else { srLabel = 'NEAR_RESISTANCE'; srVoteTone = 'bear'; srPrice = nearestRes.price; srSide = 'R'; }
+  } else if (!nearestRes && nearestSup) { srLabel = 'Above supply'; srVoteTone = 'bull'; srPrice = nearestSup.price; srSide = 'S'; }
+  else if (!nearestSup && nearestRes) { srLabel = 'Below demand'; srVoteTone = 'bear'; srPrice = nearestRes.price; srSide = 'R'; }
+  const zoneDetail = 'Demand ' + (nearestSup ? (nearestSup.price.toFixed(5) + ' to ' + demandTop.toFixed(5)) : '—') +
+    ', Supply ' + (nearestRes ? (supplyBottom.toFixed(5) + ' to ' + nearestRes.price.toFixed(5)) : '—') +
+    ', entry ' + entry.toFixed(5) + ', nearSupport=' + nearSupport + ', nearResistance=' + nearResistance;
+  add('Demand/Supply', srLabel, srVoteTone, 1.1, zoneDetail);
 
-  const pattern = detectPattern(closed);
+  const structure = analyzeMarketStructure(evalCandles, atr);
+  const structureWeight = (structure.status === 'BOS_UP' || structure.status === 'BOS_DOWN') ? 1.5 : (structure.status === 'CHoCH_UP' || structure.status === 'CHoCH_DOWN') ? 1.6 : 1.0;
+  add('BOS/CHoCH', structure.status, structure.tone, structureWeight, structure.detail + ', structure ' + structure.structure);
+
+  const pattern = detectPattern(evalCandles);
   const activePattern = psych.active;
   const psychName = activePattern ? activePattern.name : 'No clear pattern';
   const psychTone = psych.bias === 'BULL' ? 'bull' : psych.bias === 'BEAR' ? 'bear' : 'neutral';
-  const psychWeight = (activePattern && activePattern.bias !== 'NEUTRAL') ? 1.3 : 0.7;
-  add('Candle DNA', psychName + ' · ' + psych.bias, psychTone, psychWeight, 'last 4: ' + psych.structure.label + ', score ' + psych.score.toFixed(2));
+  const psychWeight = (activePattern && activePattern.bias !== 'NEUTRAL') ? 1.4 : 0.8;
+  add('Candle DNA', psychName + ' · ' + psych.bias, psychTone, psychWeight, psych.patterns.length + ' patterns, last 4: ' + psych.structure.label + ', score ' + psych.score.toFixed(2));
 
+  const adxObj = adxCalc(evalCandles, 14);
+  const adxVal = adxObj ? adxObj.adx : null;
+  const adxText = adxVal == null ? 'ADX —' : 'ADX ' + adxVal.toFixed(1) + (adxVal >= 25 ? ' strong' : adxVal < 20 ? ' weak' : ' building');
   const trendTone = trend.bias === 'BULL' ? 'bull' : trend.bias === 'BEAR' ? 'bear' : 'neutral';
-  const trendWeight = Math.abs(trend.score) >= 2 ? 1.6 : trend.score !== 0 ? 1.0 : 0.8;
-  add('Trend Analysis', trend.label, trendTone, trendWeight, trend.detail);
+  let trendWeight = Math.abs(trend.score) >= 2 ? 1.6 : trend.score !== 0 ? 1.0 : 0.8;
+  if (adxVal != null && adxVal >= 25) trendWeight = trend.score !== 0 ? Math.max(trendWeight, 1.6) : 0.9;
+  else if (adxVal != null && adxVal < 20) trendWeight = trend.score !== 0 ? 0.8 : 0.6;
+  add('Trend + ADX', trend.label + ' · ' + adxText, trendTone, trendWeight, trend.detail + (adxObj ? ', ADX=' + adxVal.toFixed(2) + ' +DI=' + adxObj.plusDI.toFixed(1) + ' -DI=' + adxObj.minusDI.toFixed(1) : ', ADX unavailable'));
+
+  const rvolObj = rvolCalc(evalCandles, 20);
+  const rvolVal = rvolObj ? rvolObj.rvol : null;
+  const lastBull = last.close >= last.open;
+  let rvolLabel = '—', rvolTone = 'neutral', rvolWeight = 0.4;
+  if (rvolObj) {
+    rvolLabel = rvolVal.toFixed(2) + (rvolObj.proxy ? ' (range proxy)' : ' (tick volume)');
+    if (rvolVal >= 2) { rvolLabel = 'HIGH ' + rvolLabel; rvolTone = lastBull ? 'bull' : 'bear'; rvolWeight = rvolObj.proxy ? 0.7 : 1.0; }
+    else if (rvolVal < 0.7) { rvolLabel = 'LOW ' + rvolLabel; rvolWeight = 0.3; }
+  }
+  add('RVOL20', rvolLabel, rvolTone, rvolWeight, rvolObj ? 'last ' + rvolObj.last.toFixed(2) + ' / 20-SMA ' + rvolObj.avg.toFixed(2) + (rvolObj.proxy ? ' (range proxy: feed has no volume)' : '') : 'volume unavailable');
 
   const rsiTone = rsi > 55 ? 'bull' : rsi < 45 ? 'bear' : 'neutral';
   add('RSI', rsi.toFixed(2), rsiTone, 1.0, 'RSI(14)=' + rsi.toFixed(2) + ' (CALL if >55, PUT if <45)');
@@ -2320,17 +2496,17 @@ function evaluateSetup(pair, candles, live) {
 
   const totalWeight = weights.reduce((sum, w) => sum + Math.abs(w), 0);
   const signed = weights.reduce((sum, w) => sum + w, 0);
-  let confidence = clamp(Math.round(50 + 50 * Math.abs(signed) / Math.max(totalWeight, 0.0001)), 0, 100);
-  let direction = signed > 0 ? 'CALL' : signed < 0 ? 'PUT' : null;
-  // A strong trend against strong opposite candle psychology is a conflict -> WAIT.
+  // No WAIT: always pick the stronger weighted side.
   const conflict = (trend.score >= 2 && psych.bias === 'BEAR') || (trend.score <= -2 && psych.bias === 'BULL');
-  if (conflict) {
-    direction = null;
-    confidence = Math.min(confidence, 60);
-  }
   const edgeNorm = totalWeight > 0 ? signed / totalWeight : 0;
-  const greenScore = edgeNorm * 20 + (trend.score / 4) * 12 + psych.score * 14;
-  const greenPct = clamp(Math.round(50 + greenScore), 5, 95);
+  let greenScore = edgeNorm * 20 + (trend.score / 4) * 12 + psych.score * 14 +
+    (structure.tone === 'bull' ? 4 : structure.tone === 'bear' ? -4 : 0);
+  let greenPct = clamp(Math.round(50 + greenScore), 5, 95);
+  let confidence = clamp(Math.round(50 + 50 * Math.abs(signed) / Math.max(totalWeight, 0.0001)), 55, 96);
+  if (conflict) confidence = Math.min(confidence, 60);
+  const direction = signed > 0 ? 'CALL' : signed < 0 ? 'PUT' : (greenPct >= 50 ? 'CALL' : 'PUT');
+  // Keep the forecast aligned with the chosen side.
+  greenPct = direction === 'CALL' ? clamp(Math.max(greenPct, 51), 5, 95) : clamp(Math.min(greenPct, 49), 5, 95);
   const greenPct4 = clamp(Math.round(50 + (greenPct - 50) * 0.82), 5, 95);
   const trendText = 'Trend ' + trend.label.toLowerCase();
   const patternText = activePattern ? activePattern.name.toLowerCase() : 'no clear pattern';
@@ -2338,11 +2514,13 @@ function evaluateSetup(pair, candles, live) {
   const forecast = {
     greenPct: greenPct, redPct: 100 - greenPct, greenPct4: greenPct4, redPct4: 100 - greenPct4,
     predictedColor: greenPct >= 50 ? 'green' : 'red',
-    direction: conflict ? 'WAIT' : (greenPct >= 50 ? 'CALL' : 'PUT'),
+    direction: direction,
     pattern: psychName, bias: psych.bias, trend: trend.label, conflict: conflict,
-    explanation: conflict
-      ? 'Conflict: ' + trendText + ' vs ' + patternText + ' (' + psych.bias + '). Next 3 candles are unclear -> WAIT.'
-      : trendText + ' + last 4 ' + trend.structure + ' + ' + patternText + ' -> next 3 candles likely ' + colorText + ' (' + Math.max(greenPct, 100 - greenPct) + '%).'
+    explanation: trendText + ' + last 4 ' + trend.structure + ' + ' + patternText +
+      (structure.status !== 'RANGE' ? ' + ' + structure.status : '') +
+      (adxVal != null ? ' + ADX ' + adxVal.toFixed(1) : '') +
+      (conflict ? ' · trend and psychology conflict, stronger weighted side is ' + direction : '') +
+      ' -> next 3 candles likely ' + colorText + ' (' + Math.max(greenPct, 100 - greenPct) + '%).'
   };
 
   let callCount = 0, putCount = 0, neutralCount = 0, callWeight = 0, putWeight = 0;
@@ -2374,6 +2552,9 @@ function evaluateSetup(pair, candles, live) {
     pattern: pattern.label, patternTone: pattern.tone,
     roc: roc, rocAtr: rocAtr,
     atr: atr,
+    adx: adxVal, adxObj: adxObj, rvol: rvolVal, rvolObj: rvolObj,
+    structure: structure,
+    demandSupply: { demandTop: demandTop, supplyBottom: supplyBottom, nearSupport: nearSupport, nearResistance: nearResistance },
     trend: trend, psych: psych, forecast: forecast, conflict: conflict,
     rows: debugRows,
     callCount: callCount, putCount: putCount, neutralCount: neutralCount,
@@ -2390,6 +2571,10 @@ function evaluateSetup(pair, candles, live) {
     bbUpper: bU, bbMid: bM, bbLower: bL, psar: psar,
     sr: srLabel + (srPrice != null ? ' @ ' + srPrice : ''),
     pattern: pattern.label, roc: roc,
+    adx: adxVal != null ? adxVal.toFixed(2) + (adxVal >= 25 ? ' strong' : adxVal < 20 ? ' weak' : ' building') : null,
+    rvol: rvolVal != null ? rvolVal.toFixed(2) + (rvolObj && rvolObj.proxy ? ' (range proxy)' : ' (tick volume)') : null,
+    structure: structure.status + ' (' + structure.detail + ')',
+    zones: srLabel + ' · ' + zoneDetail,
     trend: trend.label + ' (' + trend.detail + ')',
     psych: psych.summary,
     forecast: forecast.greenPct + '% green / ' + forecast.redPct + '% red',
@@ -2446,8 +2631,11 @@ function chooseLines(pair, entry, direction, resistances, supports, atr) {
 function buildReason(pair, setup, lines) {
   const chip = (name) => setup.indicators.find(item => item.name === name) || { value: '' };
   const lineLabel = lines[0].side + ' ' + formatPrice(pair, lines[0].price);
-  return pair + ' ' + setup.direction + ' setup. Trend Analysis ' + String(chip('Trend Analysis').value).toLowerCase() +
+  return pair + ' ' + setup.direction + ' setup. Trend + ADX ' + String(chip('Trend + ADX').value).toLowerCase() +
+    ', BOS/CHoCH ' + String(chip('BOS/CHoCH').value).toLowerCase() +
+    ', Demand/Supply ' + String(chip('Demand/Supply').value).toLowerCase() +
     ', Candle DNA ' + String(chip('Candle DNA').value).toLowerCase() +
+    ', RVOL20 ' + String(chip('RVOL20').value).toLowerCase() +
     ', EMA 9/21 ' + String(chip('EMA 9/21').value).toLowerCase() +
     ', RSI ' + chip('RSI').value +
     ', MACD ' + String(chip('MACD').value).toLowerCase() +
@@ -2455,17 +2643,12 @@ function buildReason(pair, setup, lines) {
 }
 
 function buildWaitInfo(pair, setup, threshold) {
-  const reason = setup.conflict
-    ? pair + ': strong trend conflicts with opposite candle psychology. WAIT for the next aligned setup.'
-    : !setup.direction
-      ? pair + ': indicators are split (' + setup.confidence + '% agreement). Need ' + threshold + '% to trade. Waiting for the next 1m entry window.'
-      : pair + ': ' + setup.direction + ' setup is only ' + setup.confidence + '% aligned. Need ' + threshold + '% to trade. Waiting for the next 1m entry window.';
   return {
     pair: pair,
     confidence: setup.confidence,
     direction: setup.direction,
     indicators: setup.indicators,
-    reason: reason,
+    reason: pair + ': ' + setup.direction + ' setup with ' + setup.confidence + '% agreement.',
     debug: setup.debug || null
   };
 }
@@ -2503,7 +2686,6 @@ function scheduleNextSignal(options) {
   const slot = nextFireSlot(Date.now(), canUseCurrent);
   nextTimer = window.setTimeout(() => {
     nextTimer = null;
-    if (state.active) return;
     if (!force && !state.settings.autoGenerate) return;
     createNewSignal(slot.boundaryMs);
   }, slot.delayMs);
@@ -2512,7 +2694,6 @@ function scheduleNextSignal(options) {
 
 // Start a new signal in the last second before the next 1m candle, or at the exact boundary.
 async function createNewSignal(boundaryMsArg) {
-  if (state.active) return;
   clearNextTimer();
   const requestId = ++generationInFlight;
   const pair = chartPair;
@@ -2521,6 +2702,11 @@ async function createNewSignal(boundaryMsArg) {
   const startedAt = Date.now();
   const boundaryMs = Number.isFinite(Number(boundaryMsArg)) ? Number(boundaryMsArg) : nextFireSlot(startedAt, true).boundaryMs;
   if (startedAt > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
+    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
+    return;
+  }
+  // A longer-duration signal keeps the pair until it expires. Skip this slot only then.
+  if (state.active && state.active.endsAt > boundaryMs + 1500) {
     if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
     return;
   }
@@ -2541,7 +2727,8 @@ async function createNewSignal(boundaryMsArg) {
     feedState.error = String(error && error.message ? error.message : error);
     state.status = { kind: 'retrying' };
     renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
+    if (state.active && Date.now() >= state.active.endsAt - PRE_FIRE_MS) resolveActiveSignal();
+    else if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
     return;
   }
   if (requestId !== generationInFlight || pair !== chartPair) return;
@@ -2559,7 +2746,8 @@ async function createNewSignal(boundaryMsArg) {
   if (Date.now() > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
     state.status = { kind: 'loading' };
     renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
+    if (state.active && Date.now() >= state.active.endsAt - 100) resolveActiveSignal();
+    else if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
     return;
   }
 
@@ -2572,6 +2760,15 @@ async function createNewSignal(boundaryMsArg) {
   const livePrice = Number.isFinite(Number(liveQuote[pair])) && Number(liveQuote[pair]) > 0
     ? Number(liveQuote[pair])
     : (data.forming && Number.isFinite(Number(data.forming.close)) && Number(data.forming.close) > 0 ? Number(data.forming.close) : data.price);
+
+  // Move the previous signal to background settlement on the real closed candles.
+  // This lets one CALL/PUT fire on every single 1-minute boundary.
+  if (state.active) {
+    const prev = state.active;
+    state.active = null;
+    settleSignalWithClosedCandles(prev);
+  }
+
   let setup = null;
   try {
     setup = evaluateSetup(pair, data.candles, { price: livePrice, ts: nowSec(), forming: data.forming || null, boundarySec: boundarySec });
@@ -2580,30 +2777,15 @@ async function createNewSignal(boundaryMsArg) {
   }
   if (setup && setup.debug) latestDebug = setup.debug;
   if (!setup) {
-    state.status = { kind: 'wait' };
-    state.wait = {
-      pair: pair,
-      confidence: 0,
-      direction: null,
-      indicators: [],
-      reason: pair + ': no real, fresh 1-minute candles available. WAIT. Waiting for the next 1m entry window.',
-      debug: null
-    };
+    state.status = { kind: 'loading' };
+    state.wait = null;
     renderLive();
     if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
     return;
   }
 
   const threshold = clamp(Math.round(Number(state.settings.threshold) || DEFAULT_SETTINGS.threshold), MIN_THRESHOLD, MAX_THRESHOLD);
-  if (!setup.direction || setup.confidence < threshold) {
-    state.status = { kind: 'wait' };
-    state.wait = buildWaitInfo(pair, setup, threshold);
-    if (state.wait) { state.wait.debug = setup.debug; if (state.wait.debug) state.wait.debug.threshold = threshold; }
-    console.log('[ISHAN DEBUG] WAIT', { pair: pair, confidence: setup.confidence, direction: setup.direction, threshold: threshold, conflict: setup.conflict, votes: setup.debug ? setup.debug.callCount + ' CALL / ' + setup.debug.putCount + ' PUT' : '' });
-    renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
-    return;
-  }
+  // No WAIT gate: the engine always returns the stronger weighted side (CALL or PUT).
 
   const now = Date.now();
   const rawDuration = clamp(Math.round(Number(state.settings.duration) || DEFAULT_SETTINGS.duration), MIN_DURATION, MAX_DURATION);
@@ -2641,6 +2823,101 @@ async function createNewSignal(boundaryMsArg) {
   saveState();
   renderLive();
   playTone('signal');
+  if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
+}
+
+// Wait for the real closed entry and expiry candles, then record WIN/LOSS from their closes.
+// The new signal is already firing at the boundary while this settles in the background.
+async function settleSignalWithClosedCandles(signal) {
+  const entryTs = signal.entryCandleTs;
+  const expiryTs = signal.expiryCandleTs;
+  const wait = Math.max(0, signal.endsAt - Date.now()) + 600;
+  if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+  let entryCandle = null, expiryCandle = null, lastData = null;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      const data = await fetchPairData(signal.pair, { force: true });
+      if (data && Array.isArray(data.candles)) {
+        lastData = data;
+        if (!entryCandle) entryCandle = data.candles.find(c => c.ts === entryTs) || null;
+        if (!expiryCandle) expiryCandle = data.candles.find(c => c.ts === expiryTs) || null;
+        if (entryCandle && expiryCandle) break;
+      }
+    } catch (error) { /* retry on next loop */ }
+    await new Promise(resolve => setTimeout(resolve, 800));
+  }
+  if (lastData) {
+    feedState.status = 'ok';
+    feedState.error = '';
+    updateMarketFromData(signal.pair, lastData);
+  }
+  if (!expiryCandle && lastData && Array.isArray(lastData.candles)) {
+    // Use the first closed candle at or after the expiry candle when the exact bar is missing.
+    const later = lastData.candles.filter(c => c.ts >= expiryTs).sort((a, b) => a.ts - b.ts);
+    if (later.length) expiryCandle = later[0];
+  }
+  const adjusted = Object.assign({}, signal, { entryPrice: entryCandle ? entryCandle.close : signal.entryPrice });
+  const exitPrice = expiryCandle ? expiryCandle.close : adjusted.entryPrice;
+  const result = completeSignalResolution(adjusted, exitPrice, expiryCandle, expiryCandle && entryCandle ? 'closed entry and expiry candles' : 'fallback candle close', entryCandle);
+  if (result) {
+    renderLive();
+    playTone(result.result === 'WIN' ? 'win' : 'loss');
+  }
+}
+
+// Record a resolved signal: stats, history, result card and storage.
+function completeSignalResolution(signal, exitPrice, exitCandle, exitSource, entryCandle) {
+  const config = PAIR_MAP[signal.pair];
+  if (!config) return null;
+  if (!Number.isFinite(exitPrice) || exitPrice <= 0) { exitPrice = signal.entryPrice; exitSource = 'entry (tie)'; }
+  const entryCandleTs = Number.isFinite(signal.entryCandleTs) ? signal.entryCandleTs : null;
+  const expiryCandleTs = Number.isFinite(signal.expiryCandleTs) ? signal.expiryCandleTs : (entryCandleTs != null ? entryCandleTs + (signal.duration || 60) : null);
+  const entryPrice = signal.entryPrice;
+  const diff = exitPrice - entryPrice;
+  const won = signal.direction === 'CALL' ? diff > 0 : diff < 0;
+  const pips = Number((diff / config.pip * (signal.direction === 'CALL' ? 1 : -1)).toFixed(1));
+  const result = {
+    id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
+    duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt, entryPrice: entryPrice,
+    exitPrice: exitPrice, lines: signal.lines, indicators: signal.indicators, reason: signal.reason,
+    debug: signal.debug || null,
+    result: won ? 'WIN' : 'LOSS', pips: pips, resolvedAt: Date.now(),
+    entryCandleTs: entryCandleTs, expiryCandleTs: expiryCandleTs,
+    entryOpen: entryCandle ? entryCandle.open : (signal.debug ? signal.debug.entryOpen : null),
+    entryClose: entryCandle ? entryCandle.close : entryPrice,
+    expiryOpen: exitCandle ? exitCandle.open : null,
+    expiryClose: exitCandle ? exitCandle.close : exitPrice,
+    exitSource: exitSource
+  };
+
+  console.log('[ISHAN DEBUG] RESULT', {
+    pair: signal.pair, direction: signal.direction,
+    entryCandleTs: entryCandleTs != null ? new Date(entryCandleTs * 1000).toISOString() : null,
+    entryOpen: result.entryOpen, entryClose: result.entryClose,
+    expiryCandleTs: expiryCandleTs != null ? new Date(expiryCandleTs * 1000).toISOString() : null,
+    expiryOpen: result.expiryOpen, expiryClose: result.expiryClose,
+    diff: diff, rule: signal.direction + ' wins if ' + (signal.direction === 'CALL' ? 'expiry > entry' : 'expiry < entry') + '; tie=LOSS',
+    result: result.result, pips: pips, exitSource: exitSource
+  });
+
+  ensureToday();
+  state.stats.total += 1;
+  state.stats.wins += won ? 1 : 0;
+  state.stats.losses += won ? 0 : 1;
+  state.stats.today += 1;
+
+  state.history.unshift({
+    id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
+    result: result.result, pips: result.pips, createdAt: signal.createdAt, resolvedAt: result.resolvedAt
+  });
+  if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
+
+  state.result = result;
+  state.status = state.active ? { kind: 'live' } : { kind: 'result' };
+  lastResolvedId = signal.id;
+  resultReceivedAt = Date.now();
+  saveState();
+  return result;
 }
 
 // Close the active signal with the real price, update stats, save history.
@@ -2709,53 +2986,9 @@ async function resolveActiveSignal() {
     if (exitPrice === null) { exitPrice = signal.entryPrice; exitSource = 'entry (tie)'; }
     feedState.status = 'ok';
     feedState.error = '';
-    const config = PAIR_MAP[signal.pair];
-    const diff = exitPrice - signal.entryPrice;
-    const won = signal.direction === 'CALL' ? diff > 0 : diff < 0;
-    const pips = Number((diff / config.pip * (signal.direction === 'CALL' ? 1 : -1)).toFixed(1));
-    const result = {
-      id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
-      duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt, entryPrice: signal.entryPrice,
-      exitPrice: exitPrice, lines: signal.lines, indicators: signal.indicators, reason: signal.reason,
-      debug: signal.debug || null,
-      result: won ? 'WIN' : 'LOSS', pips: pips, resolvedAt: Date.now(),
-      entryCandleTs: entryCandleTs, expiryCandleTs: expiryCandleTs,
-      entryOpen: signal.debug ? signal.debug.entryOpen : null,
-      entryClose: signal.debug ? signal.debug.entryClose : signal.entryPrice,
-      expiryOpen: exitCandle ? exitCandle.open : null,
-      expiryClose: exitCandle ? exitCandle.close : exitPrice,
-      exitSource: exitSource
-    };
-
-    console.log('[ISHAN DEBUG] RESULT', {
-      pair: signal.pair, direction: signal.direction,
-      entryCandleTs: entryCandleTs != null ? new Date(entryCandleTs*1000).toISOString() : null,
-      entryOpen: result.entryOpen, entryClose: result.entryClose,
-      expiryCandleTs: expiryCandleTs != null ? new Date(expiryCandleTs*1000).toISOString() : null,
-      expiryOpen: result.expiryOpen, expiryClose: result.expiryClose,
-      diff: diff, rule: signal.direction + ' wins if ' + (signal.direction === 'CALL' ? 'expiry > entry' : 'expiry < entry') + '; tie=LOSS',
-      result: result.result, pips: pips, exitSource: exitSource
-    });
-
-    ensureToday();
-    state.stats.total += 1;
-    state.stats.wins += won ? 1 : 0;
-    state.stats.losses += won ? 0 : 1;
-    state.stats.today += 1;
-
-    state.history.unshift({
-      id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
-      result: result.result, pips: result.pips, createdAt: signal.createdAt, resolvedAt: result.resolvedAt
-    });
-    if (state.history.length > MAX_HISTORY) state.history.length = MAX_HISTORY;
-
-    state.result = result;
-    state.status = { kind: 'result' };
-    lastResolvedId = signal.id;
-    resultReceivedAt = Date.now();
-    saveState();
+    const result = completeSignalResolution(signal, exitPrice, exitCandle, exitSource);
     renderLive();
-    playTone(won ? 'win' : 'loss');
+    playTone(result && result.result === 'WIN' ? 'win' : 'loss');
     if (state.settings.autoGenerate) scheduleNextSignal();
   } finally {
     resolving = false;
@@ -2768,6 +3001,8 @@ function liveTick() {
   if (!signal) return;
   const now = Date.now();
   if (now >= signal.endsAt) {
+    // With auto signals on, the next pre-fire cycle resolves this signal at the boundary.
+    if (state.settings.autoGenerate && now < signal.endsAt + 1200) return;
     resolveActiveSignal();
     return;
   }
@@ -2900,22 +3135,15 @@ function renderLiveCard() {
     boxMain.textContent = 'Retrying...';
     boxSub.textContent = 'Live data is not available. Trying again every 5 seconds.';
     manual.textContent = 'Retry Now';
-  } else if (status.kind === 'wait' && waiting) {
-    $('resultAt').textContent = 'Checking again soon…';
-    boxMain.textContent = waiting.confidence > 0 ? 'WAIT — NO CLEAR SETUP' : 'WAIT — NO REAL CANDLES';
-    boxSub.textContent = waiting.confidence > 0
-      ? waiting.pair + ' · ' + waiting.confidence + '% agreement · need ' + state.settings.threshold + '%'
-      : waiting.pair + ' · real 1-minute candles not available yet';
-    manual.textContent = 'Check Now';
   } else if (!autoOn) {
     $('resultAt').textContent = 'Auto signals paused';
     boxMain.textContent = 'AUTO SIGNALS PAUSED';
     boxSub.textContent = 'Turn on auto-generate in Settings, or start a signal below.';
     manual.textContent = 'Generate Signal';
   } else {
-    $('resultAt').textContent = 'Loading…';
+    $('resultAt').textContent = 'Preparing…';
     boxMain.textContent = 'PREPARING SIGNAL…';
-    boxSub.textContent = 'Waiting for the last second before the next 1-minute candle for ' + chartPair + '.';
+    boxSub.textContent = 'Next CALL/PUT fires in the last second before the next 1-minute candle for ' + chartPair + '.';
     manual.textContent = 'Generate Signal';
   }
   updateFeedLabel();
@@ -3037,9 +3265,9 @@ function renderReason() {
 
   if (!signal) {
     const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
-    if (waiting) {
+    if (waiting && waiting.indicators && waiting.indicators.length) {
       badge.className = 'badge neutral';
-      badge.textContent = 'WAIT';
+      badge.textContent = 'PREPARING';
       chips.hidden = true;
       $('reasonText').textContent = waiting.reason;
       $('indicatorChips').innerHTML = waiting.indicators.map(item =>
@@ -3048,11 +3276,11 @@ function renderReason() {
       return;
     }
     badge.className = 'badge neutral';
-    badge.textContent = 'WAITING';
+    badge.textContent = 'LOADING';
     chips.hidden = true;
     $('reasonText').textContent = feedState.status === 'error'
       ? 'Live data is not available. Retrying every 5 seconds.'
-      : 'Waiting for the next high-confidence setup.';
+      : 'Preparing the next instant CALL/PUT signal.';
     $('indicatorChips').innerHTML = '';
     return;
   }
@@ -3126,12 +3354,23 @@ function debugRowsHtml(debug) {
       '<div class="debug-kv"><span class="k">DNA score</span><span class="v">' + debug.psych.score.toFixed(2) + '</span></div>' +
     '</div>';
   }
+  if (debug.adx != null || debug.rvol != null || debug.structure || debug.demandSupply) {
+    html += '<div class="debug-section"><h3>Advanced indicators</h3>' +
+      '<div class="debug-kv"><span class="k">ADX(14)</span><span class="v">' + (debug.adx != null ? Number(debug.adx).toFixed(2) + (debug.adx >= 25 ? ' strong trend' : debug.adx < 20 ? ' weak trend' : ' building') + (debug.adxObj ? ' · +DI ' + Number(debug.adxObj.plusDI).toFixed(1) + ' · -DI ' + Number(debug.adxObj.minusDI).toFixed(1) : '') : '—') + '</span></div>' +
+      '<div class="debug-kv"><span class="k">RVOL20</span><span class="v">' + (debug.rvol != null ? Number(debug.rvol).toFixed(2) + (debug.rvol >= 2 ? ' high volume' : debug.rvol < 0.7 ? ' low volume' : ' normal') + (debug.rvolObj && debug.rvolObj.proxy ? ' (range proxy)' : ' (tick volume)') : '—') + '</span></div>' +
+      '<div class="debug-kv"><span class="k">BOS / CHoCH</span><span class="v">' + (debug.structure ? escapeHtml(debug.structure.status + ' · ' + debug.structure.detail) : '—') + '</span></div>' +
+      '<div class="debug-kv"><span class="k">Demand zone</span><span class="v">' + (debug.demandSupply && debug.demandSupply.demandTop != null ? 'support ± 0.25 ATR up to ' + Number(debug.demandSupply.demandTop).toFixed(5) : '—') + (debug.demandSupply && debug.demandSupply.nearSupport ? ' · NEAR_SUPPORT' : '') + '</span></div>' +
+      '<div class="debug-kv"><span class="k">Supply zone</span><span class="v">' + (debug.demandSupply && debug.demandSupply.supplyBottom != null ? 'resistance ± 0.25 ATR down to ' + Number(debug.demandSupply.supplyBottom).toFixed(5) : '—') + (debug.demandSupply && debug.demandSupply.nearResistance ? ' · NEAR_RESISTANCE' : '') + '</span></div>' +
+      '<div class="debug-kv"><span class="k">Active pattern</span><span class="v">' + (debug.psych && debug.psych.active ? escapeHtml(debug.psych.active.name) + ' · ' + escapeHtml(debug.psych.active.bias) + (debug.psych.active.detail ? ' · ' + escapeHtml(debug.psych.active.detail) : '') : 'No clear pattern') + '</span></div>' +
+      '<div class="debug-kv"><span class="k">Patterns detected</span><span class="v">' + (debug.psych && debug.psych.patterns ? debug.psych.patterns.map(p => escapeHtml(p.name + ' (' + p.bias + ')')).join(', ') || 'none' : '—') + '</span></div>' +
+    '</div>';
+  }
   if (debug.forecast) {
     html += '<div class="debug-section"><h3>Next 3-4 candles forecast</h3>' +
       '<div class="debug-kv"><span class="k">Next 3 candles</span><span class="v">' + debug.forecast.greenPct + '% green / ' + debug.forecast.redPct + '% red</span></div>' +
       '<div class="debug-kv"><span class="k">Next 4 candles</span><span class="v">' + debug.forecast.greenPct4 + '% green / ' + debug.forecast.redPct4 + '% red</span></div>' +
-      '<div class="debug-kv"><span class="k">Preview</span><span class="v">' + debug.forecast.direction + ' · ' + debug.forecast.pattern + '</span></div>' +
-      (debug.conflict ? '<div class="debug-rule">Strong trend and candle psychology conflict -> WAIT.</div>' : '') +
+      '<div class="debug-kv"><span class="k">Preview</span><span class="v">' + escapeHtml(debug.forecast.direction) + ' · ' + escapeHtml(debug.forecast.pattern) + '</span></div>' +
+      (debug.conflict ? '<div class="debug-rule">Trend and candle psychology conflict. No WAIT: the stronger weighted side (' + escapeHtml(debug.direction || debug.forecast.direction) + ') is used.</div>' : '') +
     '</div>';
   }
   return html;
@@ -3164,7 +3403,7 @@ function renderDebug() {
       (result.exitSource ? ' (source: ' + result.exitSource + ')' : '');
   } else if (waiting) {
     debug = waiting.debug;
-    label = 'WAIT';
+    label = 'PREPARING';
   }
   if (debug) {
     if (result && !signal) {
@@ -3251,7 +3490,7 @@ function renderDna() {
     ' · Structure ' + psych.structure.label;
   lockedEl.title = 'Last 4 closed candles: ' + psych.cards.map(c => c.pattern + ' (' + c.bias + ')').join(' -> ');
   badge.className = 'badge ' + (psych.bias === 'BULL' ? 'bull' : psych.bias === 'BEAR' ? 'bear' : 'neutral');
-  badge.textContent = psych.bias === 'NEUTRAL' ? 'WAIT' : psych.bias;
+  badge.textContent = psych.bias;
 }
 
 function renderForecast() {
@@ -3263,7 +3502,7 @@ function renderForecast() {
   const prob4 = $('predProb4'), pattern = $('predPattern'), explain = $('predExplain');
   if (!fc) {
     card.className = 'prediction-card';
-    badge.textContent = 'WAIT';
+    badge.textContent = '—';
     candle.className = 'pred-candle';
     prob.textContent = 'Next 3 candles: —';
     prob4.textContent = 'Next 4 candles: —';
@@ -3271,8 +3510,8 @@ function renderForecast() {
     explain.textContent = 'Waiting for the first evaluation.';
     return;
   }
-  const direction = fc.conflict || fc.direction === 'WAIT' ? 'WAIT' : fc.direction;
-  const cls = direction === 'WAIT' ? 'is-wait' : direction === 'CALL' ? 'is-call' : 'is-put';
+  const direction = fc.direction === 'CALL' ? 'CALL' : 'PUT';
+  const cls = direction === 'CALL' ? 'is-call' : 'is-put';
   card.className = 'prediction-card ' + cls;
   badge.textContent = (state.result && !state.active ? 'LAST ' : '') + direction;
   candle.className = 'pred-candle ' + (fc.predictedColor === 'green' ? 'up' : 'down');
@@ -3661,12 +3900,9 @@ function init() {
   window.setInterval(refreshTickerAll, TICKER_ALL_REFRESH);
   liveTick();
 
-  // Resume a saved signal. Otherwise wait for the next 1s-early entry window.
-  if (!state.active) {
-    if (state.settings.autoGenerate) scheduleNextSignal();
-  } else if (state.active.endsAt <= Date.now()) {
-    liveTick();
-  }
+  // Schedule the next 1s-early entry window. An active signal expires on that boundary.
+  if (state.settings.autoGenerate) scheduleNextSignal();
+  if (state.active && state.active.endsAt <= Date.now()) liveTick();
   refreshTickerAll();
 }
 
