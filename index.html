@@ -263,6 +263,8 @@
     .badge.loss { color: var(--red); background: rgba(255, 77, 109, .10); border-color: rgba(255, 77, 109, .30); }
     .badge.live { color: var(--amber); background: rgba(255, 170, 0, .10); border-color: rgba(255, 170, 0, .30); }
     .badge.neutral { color: var(--purple); background: rgba(167, 139, 250, .10); border-color: rgba(167, 139, 250, .28); }
+    .badge.bull { color: var(--green); background: rgba(0, 255, 136, .10); border-color: rgba(0, 255, 136, .28); }
+    .badge.bear { color: var(--red); background: rgba(255, 77, 109, .10); border-color: rgba(255, 77, 109, .30); }
     .badge.live::before {
       content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--amber);
       box-shadow: 0 0 7px var(--amber); animation: blink 1.4s ease-in-out infinite;
@@ -458,6 +460,70 @@
     .ind-chip.bull { color: var(--green); background: rgba(0, 255, 136, .065); border-color: rgba(0, 255, 136, .22); }
     .ind-chip.bear { color: #ff7b93; background: rgba(255, 77, 109, .065); border-color: rgba(255, 77, 109, .24); }
     .ind-chip.neutral { color: var(--purple); background: rgba(167, 139, 250, .075); border-color: rgba(167, 139, 250, .24); }
+
+    /* Prediction preview next to the live signal box */
+    .signal-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: stretch; }
+    .signal-stage .signal-box { min-width: 0; }
+    @media (min-width: 640px) {
+      .signal-stage { grid-template-columns: minmax(0, 1fr) 210px; }
+    }
+    .prediction-card {
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px; min-width: 0;
+      padding: 12px 12px 11px; border: 1px solid rgba(167, 139, 250, .26); border-radius: 16px;
+      background: linear-gradient(160deg, rgba(167, 139, 250, .12), rgba(10, 6, 24, .72));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05);
+    }
+    .prediction-card.is-call { border-color: rgba(0, 255, 136, .28); }
+    .prediction-card.is-put { border-color: rgba(255, 77, 109, .28); }
+    .prediction-card.is-wait { border-color: rgba(255, 170, 0, .26); background: linear-gradient(160deg, rgba(255, 170, 0, .08), rgba(10, 6, 24, .72)); }
+    .pred-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .pred-top .eyebrow { margin: 0; font-size: .58rem; }
+    .pred-badge { padding: 2px 7px; border: 1px solid rgba(167, 139, 250, .30); border-radius: 999px; color: var(--purple); font-family: var(--mono); font-size: .58rem; font-weight: 900; letter-spacing: .06em; line-height: 1.4; white-space: nowrap; }
+    .prediction-card.is-call .pred-badge { color: var(--green); border-color: rgba(0, 255, 136, .30); background: rgba(0, 255, 136, .07); }
+    .prediction-card.is-put .pred-badge { color: var(--red); border-color: rgba(255, 77, 109, .30); background: rgba(255, 77, 109, .07); }
+    .prediction-card.is-wait .pred-badge { color: var(--amber); border-color: rgba(255, 170, 0, .32); background: rgba(255, 170, 0, .08); }
+    .pred-main { display: flex; align-items: center; gap: 10px; }
+    .pred-candle-wrap { flex: 0 0 auto; display: grid; place-items: center; width: 38px; height: 62px; border: 1px solid rgba(167, 139, 250, .16); border-radius: 10px; background: rgba(10, 6, 24, .45); }
+    .pred-candle { position: relative; width: 12px; height: 44px; }
+    .pred-candle i { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); border-radius: 2px; background: var(--purple); }
+    .pred-candle b { position: absolute; top: 24%; left: 0; width: 100%; height: 46%; border-radius: 3px; background: var(--purple); }
+    .pred-candle.up i, .pred-candle.up b { background: var(--green); box-shadow: 0 0 8px rgba(0, 255, 136, .55); }
+    .pred-candle.down i, .pred-candle.down b { background: var(--red); box-shadow: 0 0 8px rgba(255, 77, 109, .55); }
+    .pred-copy { min-width: 0; flex: 1 1 auto; }
+    .pred-prob { color: var(--text); font-family: var(--mono); font-size: .66rem; font-weight: 800; line-height: 1.45; }
+    .pred-prob.small { color: var(--muted); font-size: .58rem; font-weight: 700; }
+    .pred-pattern { margin-top: 3px; color: var(--purple); font-size: .62rem; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
+    .pred-explain { color: var(--muted); font-size: .66rem; line-height: 1.5; }
+
+    /* ============ RECENT CANDLE DNA ============ */
+    .dna-body { display: flex; flex-direction: column; gap: 10px; }
+    .trend-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 9px 10px; border: 1px solid rgba(167, 139, 250, .18); border-radius: 11px; background: rgba(10, 6, 24, .35); }
+    .trend-k { color: var(--dim); font-size: .60rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    .trend-v { font-family: var(--mono); font-size: .82rem; font-weight: 900; line-height: 1.3; }
+    .trend-v.bull { color: var(--green); }
+    .trend-v.bear { color: var(--red); }
+    .trend-v.neutral { color: var(--purple); }
+    .trend-detail { flex-basis: 100%; color: var(--muted); font-size: .68rem; line-height: 1.45; }
+    .dna-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+    .dna-item { --dna-color: var(--purple); display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 5px 7px; border: 1px solid rgba(167, 139, 250, .14); border-radius: 11px; background: rgba(10, 6, 24, .38); text-align: center; }
+    .dna-item.bull { --dna-color: var(--green); border-color: rgba(0, 255, 136, .20); background: rgba(0, 255, 136, .045); }
+    .dna-item.bear { --dna-color: var(--red); border-color: rgba(255, 77, 109, .20); background: rgba(255, 77, 109, .045); }
+    .dna-item.is-locked { border-color: var(--dna-color); box-shadow: 0 0 0 1px var(--dna-color), 0 0 18px rgba(167, 139, 250, .16); }
+    .dna-candle { position: relative; width: 16px; height: 66px; }
+    .dna-wick { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%); border-radius: 2px; background: var(--dna-color); opacity: .8; }
+    .dna-body-bar { position: absolute; left: 0; width: 100%; min-height: 5px; border-radius: 3px; background: var(--dna-color); box-shadow: 0 0 8px rgba(255, 255, 255, .12); }
+    .dna-pattern-name { color: var(--text); font-size: .60rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+    .dna-bias { color: var(--dna-color); font-family: var(--mono); font-size: .58rem; font-weight: 900; letter-spacing: .04em; line-height: 1.3; }
+    .dna-lock { margin-top: 1px; padding: 2px 5px; border-radius: 5px; color: #0a0618; background: var(--dna-color); font-family: var(--mono); font-size: .50rem; font-weight: 900; letter-spacing: .03em; line-height: 1.35; }
+    .dna-locked { --dna-color: var(--purple); padding: 7px 9px; border: 1px dashed var(--dna-color); border-radius: 9px; color: var(--text); background: rgba(10, 6, 24, .34); font-family: var(--mono); font-size: .66rem; font-weight: 800; line-height: 1.45; }
+    .dna-locked.bull { --dna-color: var(--green); }
+    .dna-locked.bear { --dna-color: var(--red); }
+    .dna-patterns { display: flex; flex-wrap: wrap; gap: 6px; }
+    .dna-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border: 1px solid rgba(167, 139, 250, .20); border-radius: 7px; color: var(--muted); background: rgba(10, 6, 24, .32); font-size: .60rem; font-weight: 700; line-height: 1.35; }
+    .dna-chip.bull { color: var(--green); border-color: rgba(0, 255, 136, .24); }
+    .dna-chip.bear { color: #ff7b93; border-color: rgba(255, 77, 109, .24); }
+    .dna-empty { margin: 0; color: var(--dim); font-size: .75rem; }
+    .dna-note { margin: 0; color: var(--muted); font-size: .66rem; line-height: 1.45; }
 
     /* ============ DEBUG PANEL ============ */
     .debug-body { display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-size: .72rem; }
@@ -672,6 +738,9 @@
       .card { border-radius: 16px; }
       .signal-card { padding: 14px; }
       .signal-box { min-height: 88px; padding: 16px 9px; }
+      .dna-cards { gap: 5px; }
+      .dna-pattern-name { font-size: .56rem; }
+      .dna-item { padding: 7px 4px 6px; }
       .signal-box-main { font-size: 1.12rem; }
       .signal-top { gap: 6px; }
       .conf-pill { padding: 4px 7px; font-size: .64rem; }
@@ -704,15 +773,17 @@
       .ticker-shell { margin-bottom: 16px; }
       .live-layout {
         display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(310px, .85fr);
-        grid-template-areas: "signal history" "stats history" "touch history" "reason history" "debug history";
+        grid-template-areas: "signal history" "stats history" "touch history" "reason history" "dna history" "debug history";
         align-items: start; gap: 14px 16px;
       }
+      .signal-stage { grid-template-columns: minmax(0, 1fr) 210px; }
       .signal-card { grid-area: signal; padding: 20px; }
       .stats-row { grid-area: stats; gap: 12px; }
       .stat-card { padding: 14px 16px; }
       .history-card { grid-area: history; position: sticky; top: calc(var(--header-h) + 16px); padding: 16px 14px 12px; }
       .touch-card { grid-area: touch; padding: 18px 20px; }
       .reason-card { grid-area: reason; padding: 18px 20px; }
+      .dna-card { grid-area: dna; padding: 18px 20px; }
       .debug-card { grid-area: debug; padding: 18px 20px; }
       .chart-card { padding: 16px; }
       .chart-toolbar { gap: 12px; }
@@ -790,9 +861,26 @@
             <div class="progress-fill" id="signalProgress"></div>
           </div>
 
-          <div class="signal-box is-live" id="signalBox">
-            <div class="signal-box-main" id="signalBoxMain">PREPARING SIGNAL…</div>
-            <div class="signal-box-sub" id="signalBoxSub">Loading the next setup.</div>
+          <div class="signal-stage">
+            <div class="signal-box is-live" id="signalBox">
+              <div class="signal-box-main" id="signalBoxMain">PREPARING SIGNAL…</div>
+              <div class="signal-box-sub" id="signalBoxSub">Loading the next setup.</div>
+            </div>
+            <aside class="prediction-card" id="predictionCard" aria-label="Next 3 to 4 candles prediction preview">
+              <div class="pred-top">
+                <span class="eyebrow">Next 3-4 Candles</span>
+                <span class="pred-badge" id="predBadge">WAIT</span>
+              </div>
+              <div class="pred-main">
+                <div class="pred-candle-wrap"><div class="pred-candle" id="predCandle"><i></i><b></b></div></div>
+                <div class="pred-copy">
+                  <div class="pred-prob" id="predProb">Next 3 candles: —</div>
+                  <div class="pred-prob small" id="predProb4">Next 4 candles: —</div>
+                  <div class="pred-pattern" id="predPattern">Pattern: —</div>
+                </div>
+              </div>
+              <div class="pred-explain" id="predExplain">Waiting for the first evaluation.</div>
+            </aside>
           </div>
           <div class="signal-box-actions" id="signalBoxActions" hidden>
             <button class="btn btn-neon" id="manualSignalBtn" type="button">Generate Signal</button>
@@ -876,6 +964,24 @@
           </div>
           <p class="reason-text" id="reasonText">Waiting for the next high-confidence setup.</p>
           <div class="indicator-chips" id="indicatorChips"></div>
+        </section>
+
+        <!-- Recent Candle DNA -->
+        <section class="card dna-card" aria-labelledby="dnaTitle">
+          <div class="card-head">
+            <div>
+              <p class="eyebrow">Recent Candle DNA</p>
+              <h2 id="dnaTitle">Multi-Candle Psychology</h2>
+            </div>
+            <span class="badge neutral" id="dnaBias">WAITING</span>
+          </div>
+          <div class="dna-body">
+            <div class="trend-box" id="trendBox"><span class="dna-empty">Waiting for candle data.</span></div>
+            <div class="dna-cards" id="dnaCards"></div>
+            <div class="dna-patterns" id="dnaPatterns"></div>
+            <div class="dna-locked" id="dnaLocked">LOCKED: —</div>
+            <p class="dna-note" id="dnaNote">Last 4 closed 1-minute candles. CSS-drawn candles show body, wicks and HH/HL vs LH/LL structure.</p>
+          </div>
         </section>
 
         <!-- Debug / Indicators -->
@@ -965,7 +1071,7 @@
           <div class="setting-row">
             <div class="setting-copy">
               <label class="setting-title" for="autoToggle">Auto-generate signals</label>
-              <p class="setting-desc" id="autoDesc">Start a new signal three seconds after the last one closes. Turn this off to generate signals by hand.</p>
+              <p class="setting-desc" id="autoDesc">Start a new signal in the last second before the next 1-minute candle opens (or at the exact close). Turn this off to generate signals by hand.</p>
             </div>
             <div class="switch">
               <input class="switch-input" type="checkbox" id="autoToggle" aria-describedby="autoDesc">
@@ -1075,8 +1181,11 @@ const NEXT_SIGNAL_DELAY = 3000;   // ms after a result before the next attempt
 const TICKER_REFRESH = 5000;      // ms between live feed refreshes for the selected pair
 const TICKER_ALL_REFRESH = 30000; // ms between refreshes of the other ticker pairs
 const FETCH_RETRY_DELAY = 5000;   // ms between retries when live data fails
-const WAIT_RETRY_DELAY = 5000;    // ms between checks when indicators do not align
+const WAIT_RETRY_DELAY = 5000;    // legacy constant; aligned retries now use the next 1m boundary
 const CANDLE_CACHE_MS = 2500;     // short cache to avoid duplicate requests
+const PRE_FIRE_MS = 1000;         // signal fires 1 second before the next 1-minute candle
+const PRE_FETCH_MS = 1800;        // start loading closed candles before the pre-fire moment
+const LATE_FIRE_TOLERANCE_MS = 1000; // accept an attempt only at the exact close boundary
 
 const PAIRS = [
   { symbol: 'EURUSD', label: 'Euro / US Dollar', base: 1.085, decimals: 5, pip: 0.0001, volatility: 0.00045, tv: 'FX:EURUSD', yahoo: 'EURUSD=X', td: 'EUR/USD' },
@@ -1252,6 +1361,9 @@ function formatCountdown(ms) {
   const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
   return pad2(Math.floor(totalSeconds / 60)) + ':' + pad2(totalSeconds % 60);
 }
+function escapeHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
 
 let toastTimer = null;
 function showToast(message) {
@@ -1277,6 +1389,7 @@ let state = createDefaultState();
 let chartPair = 'EURUSD';     // the selected pair. Every signal uses only this pair.
 let lastResolvedId = null;    // used to animate a newly closed history row
 let nextTimer = null;
+let latestDebug = null;       // newest indicator/trend/DNA/forecast snapshot
 let generationInFlight = 0;
 let resultReceivedAt = 0;
 state.status = { kind: DEFAULT_SETTINGS.autoGenerate ? 'loading' : 'paused' }; // transient UI status
@@ -1487,10 +1600,18 @@ async function fetchBiquote(config) {
   const j = await fetchWithTimeout(url, 20000, true);
   if (!j || !Array.isArray(j.bars)) throw new Error('biquote returned no bars');
   const raw = [];
+  let forming = null;
   for (const bar of j.bars) {
-    if (!bar || bar.isOpen === true) continue; // drop the forming candle
+    if (!bar) continue;
     const ts = Math.floor(Date.parse(String(bar.openTime || '')) / 1000);
     if (!Number.isFinite(ts)) continue;
+    if (bar.isOpen === true) {
+      const fo = Number(bar.open), fh = Number(bar.high), fl = Number(bar.low), fc = Number(bar.close);
+      if ([fo, fh, fl, fc].every(x => Number.isFinite(x) && x > 0)) {
+        forming = { ts: ts, open: fo, high: Math.max(fh, fo, fc), low: Math.min(fl, fo, fc), close: fc };
+      }
+      continue; // keep the forming candle separate; only closed candles feed indicators
+    }
     raw.push({ ts: ts, open: bar.open, high: bar.high, low: bar.low, close: bar.close });
   }
   const candles = cleanCandles(raw);
@@ -1498,7 +1619,8 @@ async function fetchBiquote(config) {
   const last = candles[candles.length - 1];
   return {
     candles: candles,
-    price: last.close,
+    forming: forming,
+    price: forming ? forming.close : last.close,
     prevClose: candles[0].open,
     label: 'biquote.io 1m OHLC (' + config.symbol + ', MT5 feed)',
     shortLabel: 'biquote 1m',
@@ -1521,13 +1643,15 @@ async function fetchTwelveData(config) {
     raw.push({ ts: ts, open: row.open, high: row.high, low: row.low, close: row.close });
   }
   const candles = cleanCandles(raw);
-  // The newest Twelve Data row is the forming candle. Drop it.
-  if (candles.length > 1) candles.pop();
+  // The newest Twelve Data row is the forming candle. Keep it separate.
+  let forming = null;
+  if (candles.length > 1) { forming = candles[candles.length - 1]; candles.pop(); }
   if (candles.length < 60) throw new Error('Twelve Data returned too few closed candles');
   const last = candles[candles.length - 1];
   return {
     candles: candles,
-    price: last.close,
+    forming: forming,
+    price: forming ? forming.close : last.close,
     prevClose: candles[0].open,
     label: 'Twelve Data (' + config.td + ', demo key, closed 1m candles)',
     shortLabel: 'Twelve Data',
@@ -1850,6 +1974,158 @@ function detectPattern(candles) {
   return { label: bull ? 'Bullish close' : 'Bearish close', tone: bull ? 'bull' : 'bear' };
 }
 
+/* ---- Multi-candle psychology, trend classification and forecast ---- */
+function candleMeta(c) {
+  const body = Math.abs(c.close - c.open);
+  const range = Math.max(c.high - c.low, 1e-12);
+  const upper = c.high - Math.max(c.open, c.close);
+  const lower = Math.min(c.open, c.close) - c.low;
+  return {
+    ts: c.ts, open: c.open, high: c.high, low: c.low, close: c.close,
+    body: body, range: range, upper: upper, lower: lower,
+    bull: c.close > c.open, bear: c.close < c.open,
+    bodyRatio: body / range, upperRatio: upper / range, lowerRatio: lower / range
+  };
+}
+
+function candleStructure(candles) {
+  const last4 = candles.slice(-4);
+  if (last4.length < 4) return { label: 'Mixed', score: 0, hh: 0, hl: 0, lh: 0, ll: 0 };
+  let hh = 0, hl = 0, lh = 0, ll = 0;
+  for (let i = 1; i < last4.length; i++) {
+    if (last4[i].high > last4[i - 1].high) hh += 1; else if (last4[i].high < last4[i - 1].high) lh += 1;
+    if (last4[i].low > last4[i - 1].low) hl += 1; else if (last4[i].low < last4[i - 1].low) ll += 1;
+  }
+  if (hh >= 2 && hl >= 2 && hh > lh && hl > ll) return { label: 'HH/HL', score: 1, hh: hh, hl: hl, lh: lh, ll: ll };
+  if (lh >= 2 && ll >= 2 && lh > hh && ll > hl) return { label: 'LH/LL', score: -1, hh: hh, hl: hl, lh: lh, ll: ll };
+  return { label: 'Mixed', score: 0, hh: hh, hl: hl, lh: lh, ll: ll };
+}
+
+// Detect single-candle and multi-candle patterns. Every pattern ends on the last candle of the slice.
+function detectCandlePatterns(candles, atr) {
+  const list = [];
+  const n = candles.length;
+  if (!n) return list;
+  const meta = candles.map(candleMeta);
+  const c = meta[n - 1];
+  const p = n >= 2 ? meta[n - 2] : null;
+  const p2 = n >= 3 ? meta[n - 3] : null;
+  const tol = Math.max((Number.isFinite(atr) ? atr : 0) * 0.08, c.close * 1e-6);
+  const priorDown = p ? p.bear : false;
+  const priorUp = p ? p.bull : false;
+  function push(name, bias, priority, length, kind, detail) {
+    list.push({ name: name, bias: bias, priority: priority, length: length || 1, kind: kind || 'single', detail: detail || '' });
+  }
+
+  // Three-candle patterns.
+  if (p2 && p) {
+    const threeBull = p2.bull && p.bull && c.bull && c.close > p.close && p.close > p2.close &&
+      c.open > p.open && p.open > p2.open && p2.bodyRatio > 0.4 && p.bodyRatio > 0.4 && c.bodyRatio > 0.4;
+    const threeBear = p2.bear && p.bear && c.bear && c.close < p.close && p.close < p2.close &&
+      c.open < p.open && p.open < p2.open && p2.bodyRatio > 0.4 && p.bodyRatio > 0.4 && c.bodyRatio > 0.4;
+    if (threeBull) push('Three White Soldiers', 'BULL', 6, 3, 'multi', 'three rising bull candles with strong bodies');
+    if (threeBear) push('Three Black Crows', 'BEAR', 6, 3, 'multi', 'three falling bear candles with strong bodies');
+    const morningStar = p2.bear && p2.bodyRatio > 0.3 && p.bodyRatio < 0.35 && p.body < p2.body * 0.55 &&
+      c.bull && c.bodyRatio > 0.35 && c.close > (p2.open + p2.close) / 2;
+    const eveningStar = p2.bull && p2.bodyRatio > 0.3 && p.bodyRatio < 0.35 && p.body < p2.body * 0.55 &&
+      c.bear && c.bodyRatio > 0.35 && c.close < (p2.open + p2.close) / 2;
+    if (morningStar) push('Morning Star', 'BULL', 6, 3, 'multi', 'bear candle, small pause, strong bull recovery');
+    if (eveningStar) push('Evening Star', 'BEAR', 6, 3, 'multi', 'bull candle, small pause, strong bear reversal');
+  }
+
+  // Two-candle patterns.
+  if (p) {
+    const bullEngulf = p.bear && c.bull && c.open <= p.close && c.close >= p.open && c.body > p.body;
+    const bearEngulf = p.bull && c.bear && c.open >= p.close && c.close <= p.open && c.body > p.body;
+    if (bullEngulf) push('Bullish Engulfing', 'BULL', 5, 2, 'multi', 'bull body engulfs the prior bear body');
+    if (bearEngulf) push('Bearish Engulfing', 'BEAR', 5, 2, 'multi', 'bear body engulfs the prior bull body');
+    if (c.high <= p.high && c.low >= p.low) push('Inside Bar', 'NEUTRAL', 4, 2, 'multi', 'last candle stays inside the prior range');
+    const lowTouch = Math.abs(c.low - p.low) <= tol || (p2 && Math.abs(c.low - p2.low) <= tol);
+    const highTouch = Math.abs(c.high - p.high) <= tol || (p2 && Math.abs(c.high - p2.high) <= tol);
+    if (lowTouch && (c.lower > c.body * 0.5 || p.lower > p.body * 0.5)) push('Tweezer Bottom', 'BULL', 3, 2, 'multi', 'equal lows reject the same level');
+    if (highTouch && (c.upper > c.body * 0.5 || p.upper > p.body * 0.5)) push('Tweezer Top', 'BEAR', 3, 2, 'multi', 'equal highs reject the same level');
+  }
+
+  // Single-candle patterns on the last closed candle.
+  if (c.bodyRatio < 0.1) push('Doji', 'NEUTRAL', 3, 1, 'single', 'very small body: indecision');
+  else if (c.bodyRatio > 0.82 && c.upperRatio < 0.06 && c.lowerRatio < 0.06) {
+    push(c.bull ? 'Bullish Marubozu' : 'Bearish Marubozu', c.bull ? 'BULL' : 'BEAR', 3, 1, 'single', 'strong body with almost no wicks');
+  } else if (c.bodyRatio < 0.3 && c.upperRatio > 0.2 && c.lowerRatio > 0.2) {
+    push('Spinning Top', 'NEUTRAL', 2, 1, 'single', 'small body with wicks on both sides');
+  }
+  const longLower = c.bodyRatio > 0.03 && c.bodyRatio < 0.4 && c.lowerRatio > 0.45 && c.lower > c.body * 1.8 && c.lower > c.upper * 1.5;
+  const longUpper = c.bodyRatio > 0.03 && c.bodyRatio < 0.4 && c.upperRatio > 0.45 && c.upper > c.body * 1.8 && c.upper > c.lower * 1.5;
+  if (longLower) {
+    if (priorDown) push('Hammer', 'BULL', 4, 1, 'single', 'long lower wick rejects lower prices after a fall');
+    else if (priorUp) push('Hanging Man', 'BEAR', 4, 1, 'single', 'long lower wick appears after a rise');
+    else push('Bullish Pinbar', 'BULL', 4, 1, 'single', 'long lower wick rejects lower prices');
+  }
+  if (longUpper) {
+    if (priorUp) push('Shooting Star', 'BEAR', 4, 1, 'single', 'long upper wick rejects higher prices after a rise');
+    else push('Bearish Pinbar', 'BEAR', 4, 1, 'single', 'long upper wick rejects higher prices');
+  }
+
+  list.sort((a, b) => (b.priority - a.priority) || (b.length - a.length));
+  return list;
+}
+
+function analyzeCandlePsychology(candles, atr) {
+  const last4 = Array.isArray(candles) ? candles.slice(-4) : [];
+  const structure = candleStructure(last4);
+  const metas = last4.map(candleMeta);
+  const patterns = detectCandlePatterns(last4, atr);
+  const active = patterns[0] || null;
+  const cards = metas.map((m, i) => {
+    const prefix = detectCandlePatterns(last4.slice(0, i + 1), atr);
+    const pat = prefix[0] || null;
+    return {
+      ts: m.ts, open: m.open, high: m.high, low: m.low, close: m.close,
+      bull: m.bull, bear: m.bear, bodyRatio: m.bodyRatio,
+      pattern: pat ? pat.name : (m.bull ? 'Bullish candle' : m.bear ? 'Bearish candle' : 'Flat candle'),
+      bias: pat ? pat.bias : (m.bull ? 'BULL' : m.bear ? 'BEAR' : 'NEUTRAL'),
+      locked: i === metas.length - 1
+    };
+  });
+  const bullCount = metas.filter(m => m.bull).length;
+  const bearCount = metas.filter(m => m.bear).length;
+  const patternScore = active ? (active.bias === 'BULL' ? 1 : active.bias === 'BEAR' ? -1 : 0) : 0;
+  const score = clamp(patternScore * 0.5 + structure.score * 0.25 + ((bullCount - bearCount) / 4) * 0.25, -1, 1);
+  const bias = score > 0.12 ? 'BULL' : score < -0.12 ? 'BEAR' : 'NEUTRAL';
+  return {
+    cards: cards, patterns: patterns, active: active, structure: structure,
+    bullCount: bullCount, bearCount: bearCount, score: score, bias: bias,
+    summary: (active ? active.name : 'No clear pattern') + ' · ' + structure.label + ' · ' + bias
+  };
+}
+
+function analyzeTrend(candles, atr) {
+  const closes = candles.map(c => c.close);
+  const n = closes.length;
+  const e9 = lastValue(emaSeries(closes, 9));
+  const e21 = lastValue(emaSeries(closes, 21));
+  const e21Arr = emaSeries(closes, 21);
+  const e50 = lastValue(emaSeries(closes, 50));
+  const close = closes[n - 1];
+  let alignment = 0;
+  if (e9 > e21) alignment += 1; else if (e9 < e21) alignment -= 1;
+  if (e21 > e50) alignment += 1; else if (e21 < e50) alignment -= 1;
+  const back = Math.max(0, n - 6);
+  const slopeRaw = (e21Arr[n - 1] != null && e21Arr[back] != null) ? e21Arr[n - 1] - e21Arr[back] : 0;
+  const slopeNorm = atr > 0 ? slopeRaw / atr : 0;
+  const slope = slopeNorm > 0.10 ? 1 : slopeNorm < -0.10 ? -1 : 0;
+  const structure = candleStructure(candles.slice(-4));
+  const score = alignment + slope + structure.score;
+  const label = score >= 2 ? 'Strong Up' : score === 1 ? 'Weak Up' : score === 0 ? 'Sideways' : score === -1 ? 'Weak Down' : 'Strong Down';
+  const bias = score > 0 ? 'BULL' : score < 0 ? 'BEAR' : 'NEUTRAL';
+  const alignText = e9 > e21 && e21 > e50 ? 'EMA9 above EMA21 above EMA50' : e9 < e21 && e21 < e50 ? 'EMA9 below EMA21 below EMA50' : 'EMAs mixed';
+  const slopeText = slope > 0 ? 'EMA21 rising' : slope < 0 ? 'EMA21 falling' : 'EMA21 flat';
+  return {
+    label: label, score: score, bias: bias, alignment: alignment, slope: slope, slopeNorm: slopeNorm,
+    structure: structure.label, structureScore: structure.score, close: close, ema9: e9, ema21: e21, ema50: e50,
+    detail: alignText + ', ' + slopeText + ', structure ' + structure.label
+  };
+}
+
 function findLevels(candles, entry, atr) {
   const n = candles.length;
   const start = Math.max(0, n - 360);
@@ -1924,12 +2200,39 @@ function parabolicSAR(candles, step, maxStep) {
   return sar;
 }
 
-function evaluateSetup(pair, candles) {
+function evaluateSetup(pair, candles, live) {
+  // candles are CLOSED 1m candles. The live last-second tick is added as the entry candle
+  // so the signal can fire before the next candle starts without trading a forming bar.
   if (!Array.isArray(candles) || candles.length < 60) return null;
   if (!hasRealOhlc(candles) || isStaleCandles(candles)) return null;
-  const n = candles.length;
-  const closes = candles.map(c => c.close);
-  const last = candles[n - 1];
+  const closed = candles.slice();
+  const livePrice = live && Number.isFinite(Number(live.price)) && Number(live.price) > 0 ? Number(live.price) : null;
+  const liveTs = live && Number.isFinite(Number(live.ts)) ? Math.trunc(Number(live.ts)) : nowSec();
+  const boundarySec = live && Number.isFinite(Number(live.boundarySec))
+    ? Math.trunc(Number(live.boundarySec))
+    : Math.ceil(liveTs / 60) * 60;
+  const entryCandleTs = boundarySec - 60;
+  let evalCandles = closed;
+  let last = closed[closed.length - 1];
+  if (livePrice != null) {
+    const exact = closed.find(c => c.ts === entryCandleTs);
+    if (exact) {
+      last = exact;
+      evalCandles = closed.filter(c => c.ts <= entryCandleTs);
+    } else {
+      const baseList = closed.filter(c => c.ts < entryCandleTs);
+      const prev = baseList[baseList.length - 1] || closed[closed.length - 1];
+      const forming = live && live.forming && Number(live.forming.ts) === entryCandleTs ? live.forming : null;
+      const open = forming && Number.isFinite(Number(forming.open)) && Number(forming.open) > 0 ? Number(forming.open) : prev.close;
+      const high = Math.max(open, livePrice, forming && Number.isFinite(Number(forming.high)) ? Number(forming.high) : livePrice);
+      const low = Math.min(open, livePrice, forming && Number.isFinite(Number(forming.low)) ? Number(forming.low) : livePrice);
+      last = { ts: entryCandleTs, open: open, high: high, low: low, close: livePrice };
+      evalCandles = baseList.concat([last]);
+    }
+  }
+  if (evalCandles.length < 60) return null;
+  const n = evalCandles.length;
+  const closes = evalCandles.map(c => c.close);
   const entry = last.close;
   const ema9Arr = emaSeries(closes, 9), ema21Arr = emaSeries(closes, 21), ema50Arr = emaSeries(closes, 50);
   const ema9 = lastValue(ema9Arr), ema21 = lastValue(ema21Arr), ema50 = lastValue(ema50Arr);
@@ -1938,10 +2241,12 @@ function evaluateSetup(pair, candles) {
   const macdLine = lastValue(macd.macd), macdSignal = lastValue(macd.signal), macdHist = lastValue(macd.hist);
   const bb = bollingerCalc(closes, 20, 2);
   const bU = lastValue(bb.upper), bM = lastValue(bb.mid), bL = lastValue(bb.lower);
-  const atr = lastValue(atrCalc(candles, 14));
-  const psarArr = parabolicSAR(candles, 0.02, 0.2);
+  const atr = lastValue(atrCalc(evalCandles, 14));
+  const psarArr = parabolicSAR(evalCandles, 0.02, 0.2);
   const psar = lastValue(psarArr);
   if ([ema9, ema21, ema50, rsi, macdHist, macdLine, macdSignal, bU, bM, bL, atr, psar].some(v => v == null) || atr <= 0) return null;
+  const trend = analyzeTrend(closed, atr);
+  const psych = analyzeCandlePsychology(closed, atr);
 
   const chips = [];
   const weights = [];
@@ -1952,7 +2257,7 @@ function evaluateSetup(pair, candles) {
     debugRows.push({ name: name, value: value, vote: tone === 'bull' ? 'CALL' : tone === 'bear' ? 'PUT' : 'NEUTRAL', weight: weight, detail: detail || '' });
   }
 
-  const levels = findLevels(candles, entry, atr);
+  const levels = findLevels(evalCandles, entry, atr);
   const nearestRes = levels.resistances[0] || null;
   const nearestSup = levels.supports[0] || null;
   const nearZone = atr * 0.45;
@@ -1963,14 +2268,16 @@ function evaluateSetup(pair, candles) {
   else if (!nearestSup) { srLabel = 'Below support'; srVoteTone = 'bear'; srPrice = null; srSide = 'S'; }
   add('S/R Line', srLabel, srVoteTone, 1.0, 'nearest ' + (srSide || '-') + (srPrice != null ? ' ' + srPrice.toFixed(5) : '') + ', entry ' + entry.toFixed(5));
 
-  const pattern = detectPattern(candles);
-  add('Candle Pattern', pattern.label, pattern.tone, 0.8, 'last closed candle body/range pattern');
+  const pattern = detectPattern(closed);
+  const activePattern = psych.active;
+  const psychName = activePattern ? activePattern.name : 'No clear pattern';
+  const psychTone = psych.bias === 'BULL' ? 'bull' : psych.bias === 'BEAR' ? 'bear' : 'neutral';
+  const psychWeight = (activePattern && activePattern.bias !== 'NEUTRAL') ? 1.3 : 0.7;
+  add('Candle DNA', psychName + ' · ' + psych.bias, psychTone, psychWeight, 'last 4: ' + psych.structure.label + ', score ' + psych.score.toFixed(2));
 
-  if (ema9 > ema21 && ema21 > ema50) add('Trend (EMA50)', 'Up', 'bull', 1.2, 'EMA9>EMA21>EMA50');
-  else if (ema9 < ema21 && ema21 < ema50) add('Trend (EMA50)', 'Down', 'bear', 1.2, 'EMA9<EMA21<EMA50');
-  else if (ema9 > ema21 && entry > ema50) add('Trend (EMA50)', 'Up', 'bull', 1.2, 'EMA9>EMA21 and price>EMA50');
-  else if (ema9 < ema21 && entry < ema50) add('Trend (EMA50)', 'Down', 'bear', 1.2, 'EMA9<EMA21 and price<EMA50');
-  else add('Trend (EMA50)', 'Range', 'neutral', 1.2, 'mixed alignment');
+  const trendTone = trend.bias === 'BULL' ? 'bull' : trend.bias === 'BEAR' ? 'bear' : 'neutral';
+  const trendWeight = Math.abs(trend.score) >= 2 ? 1.6 : trend.score !== 0 ? 1.0 : 0.8;
+  add('Trend Analysis', trend.label, trendTone, trendWeight, trend.detail);
 
   const rsiTone = rsi > 55 ? 'bull' : rsi < 45 ? 'bear' : 'neutral';
   add('RSI', rsi.toFixed(2), rsiTone, 1.0, 'RSI(14)=' + rsi.toFixed(2) + ' (CALL if >55, PUT if <45)');
@@ -2013,8 +2320,30 @@ function evaluateSetup(pair, candles) {
 
   const totalWeight = weights.reduce((sum, w) => sum + Math.abs(w), 0);
   const signed = weights.reduce((sum, w) => sum + w, 0);
-  const confidence = clamp(Math.round(50 + 50 * Math.abs(signed) / Math.max(totalWeight, 0.0001)), 0, 100);
-  const direction = signed > 0 ? 'CALL' : signed < 0 ? 'PUT' : null;
+  let confidence = clamp(Math.round(50 + 50 * Math.abs(signed) / Math.max(totalWeight, 0.0001)), 0, 100);
+  let direction = signed > 0 ? 'CALL' : signed < 0 ? 'PUT' : null;
+  // A strong trend against strong opposite candle psychology is a conflict -> WAIT.
+  const conflict = (trend.score >= 2 && psych.bias === 'BEAR') || (trend.score <= -2 && psych.bias === 'BULL');
+  if (conflict) {
+    direction = null;
+    confidence = Math.min(confidence, 60);
+  }
+  const edgeNorm = totalWeight > 0 ? signed / totalWeight : 0;
+  const greenScore = edgeNorm * 20 + (trend.score / 4) * 12 + psych.score * 14;
+  const greenPct = clamp(Math.round(50 + greenScore), 5, 95);
+  const greenPct4 = clamp(Math.round(50 + (greenPct - 50) * 0.82), 5, 95);
+  const trendText = 'Trend ' + trend.label.toLowerCase();
+  const patternText = activePattern ? activePattern.name.toLowerCase() : 'no clear pattern';
+  const colorText = greenPct >= 50 ? 'green (CALL)' : 'red (PUT)';
+  const forecast = {
+    greenPct: greenPct, redPct: 100 - greenPct, greenPct4: greenPct4, redPct4: 100 - greenPct4,
+    predictedColor: greenPct >= 50 ? 'green' : 'red',
+    direction: conflict ? 'WAIT' : (greenPct >= 50 ? 'CALL' : 'PUT'),
+    pattern: psychName, bias: psych.bias, trend: trend.label, conflict: conflict,
+    explanation: conflict
+      ? 'Conflict: ' + trendText + ' vs ' + patternText + ' (' + psych.bias + '). Next 3 candles are unclear -> WAIT.'
+      : trendText + ' + last 4 ' + trend.structure + ' + ' + patternText + ' -> next 3 candles likely ' + colorText + ' (' + Math.max(greenPct, 100 - greenPct) + '%).'
+  };
 
   let callCount = 0, putCount = 0, neutralCount = 0, callWeight = 0, putWeight = 0;
   for (const w of weights) {
@@ -2023,7 +2352,6 @@ function evaluateSetup(pair, candles) {
     else { neutralCount += 1; }
   }
 
-  const entryCandleTs = last.ts;
   const entryCloseTs = last.ts + 60;
   const durationSec = 60;
   const expiryCandleTs = entryCandleTs + durationSec;
@@ -2046,6 +2374,7 @@ function evaluateSetup(pair, candles) {
     pattern: pattern.label, patternTone: pattern.tone,
     roc: roc, rocAtr: rocAtr,
     atr: atr,
+    trend: trend, psych: psych, forecast: forecast, conflict: conflict,
     rows: debugRows,
     callCount: callCount, putCount: putCount, neutralCount: neutralCount,
     callWeight: callWeight, putWeight: putWeight, totalWeight: totalWeight,
@@ -2061,6 +2390,10 @@ function evaluateSetup(pair, candles) {
     bbUpper: bU, bbMid: bM, bbLower: bL, psar: psar,
     sr: srLabel + (srPrice != null ? ' @ ' + srPrice : ''),
     pattern: pattern.label, roc: roc,
+    trend: trend.label + ' (' + trend.detail + ')',
+    psych: psych.summary,
+    forecast: forecast.greenPct + '% green / ' + forecast.redPct + '% red',
+    conflict: conflict,
     votes: callCount + ' CALL / ' + putCount + ' PUT / ' + neutralCount + ' NEUTRAL',
     confidence: confidence + '%', direction: direction
   });
@@ -2072,6 +2405,10 @@ function evaluateSetup(pair, candles) {
     rsi: rsi,
     confidence: confidence,
     direction: direction,
+    conflict: conflict,
+    trend: trend,
+    psych: psych,
+    forecast: forecast,
     indicators: chips,
     levels: levels,
     entryCandleTs: entryCandleTs,
@@ -2109,7 +2446,8 @@ function chooseLines(pair, entry, direction, resistances, supports, atr) {
 function buildReason(pair, setup, lines) {
   const chip = (name) => setup.indicators.find(item => item.name === name) || { value: '' };
   const lineLabel = lines[0].side + ' ' + formatPrice(pair, lines[0].price);
-  return pair + ' ' + setup.direction + ' setup. Trend (EMA50) ' + String(chip('Trend (EMA50)').value).toLowerCase() +
+  return pair + ' ' + setup.direction + ' setup. Trend Analysis ' + String(chip('Trend Analysis').value).toLowerCase() +
+    ', Candle DNA ' + String(chip('Candle DNA').value).toLowerCase() +
     ', EMA 9/21 ' + String(chip('EMA 9/21').value).toLowerCase() +
     ', RSI ' + chip('RSI').value +
     ', MACD ' + String(chip('MACD').value).toLowerCase() +
@@ -2117,9 +2455,11 @@ function buildReason(pair, setup, lines) {
 }
 
 function buildWaitInfo(pair, setup, threshold) {
-  const reason = !setup.direction
-    ? pair + ': indicators are split (' + setup.confidence + '% agreement). Need ' + threshold + '% to trade. Retrying in a few seconds.'
-    : pair + ': ' + setup.direction + ' setup is only ' + setup.confidence + '% aligned. Need ' + threshold + '% to trade. Retrying in a few seconds.';
+  const reason = setup.conflict
+    ? pair + ': strong trend conflicts with opposite candle psychology. WAIT for the next aligned setup.'
+    : !setup.direction
+      ? pair + ': indicators are split (' + setup.confidence + '% agreement). Need ' + threshold + '% to trade. Waiting for the next 1m entry window.'
+      : pair + ': ' + setup.direction + ' setup is only ' + setup.confidence + '% aligned. Need ' + threshold + '% to trade. Waiting for the next 1m entry window.';
   return {
     pair: pair,
     confidence: setup.confidence,
@@ -2140,25 +2480,51 @@ function clearNextTimer() {
   }
 }
 
-function scheduleNextSignal(delayMs) {
+// Return the next 1-minute slot. The signal fires 1 second before the candle opens,
+// or immediately at the exact close boundary (within the tolerance).
+function nextFireSlot(nowMs, canUseCurrent) {
+  const t = Number.isFinite(Number(nowMs)) ? Number(nowMs) : Date.now();
+  let boundaryMs = Math.ceil((t - 500) / 60000) * 60000;
+  const fireAt = boundaryMs - PRE_FETCH_MS;
+  if (t > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
+    boundaryMs += 60000;
+  } else if (!canUseCurrent && t >= boundaryMs - PRE_FIRE_MS) {
+    boundaryMs += 60000;
+  }
+  const target = boundaryMs - PRE_FETCH_MS;
+  return { boundaryMs: boundaryMs, fireAt: target, delayMs: Math.max(0, target - t) };
+}
+
+function scheduleNextSignal(options) {
   clearNextTimer();
-  const delay = Number.isFinite(delayMs) ? delayMs : NEXT_SIGNAL_DELAY;
+  const opts = options || {};
+  const force = Boolean(opts.force);
+  const canUseCurrent = !opts.skipCurrent;
+  const slot = nextFireSlot(Date.now(), canUseCurrent);
   nextTimer = window.setTimeout(() => {
     nextTimer = null;
     if (state.active) return;
-    if (!state.settings.autoGenerate) return;
-    createNewSignal();
-  }, delay);
+    if (!force && !state.settings.autoGenerate) return;
+    createNewSignal(slot.boundaryMs);
+  }, slot.delayMs);
+  return slot;
 }
 
-// Start a new signal. Safe to call from the timer or the manual button.
-async function createNewSignal() {
+// Start a new signal in the last second before the next 1m candle, or at the exact boundary.
+async function createNewSignal(boundaryMsArg) {
   if (state.active) return;
   clearNextTimer();
   const requestId = ++generationInFlight;
   const pair = chartPair;
   const config = PAIR_MAP[pair];
   if (!config) return;
+  const startedAt = Date.now();
+  const boundaryMs = Number.isFinite(Number(boundaryMsArg)) ? Number(boundaryMsArg) : nextFireSlot(startedAt, true).boundaryMs;
+  if (startedAt > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
+    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
+    return;
+  }
+  const boundarySec = Math.round(boundaryMs / 1000);
 
   state.result = null;
   state.wait = null;
@@ -2175,10 +2541,27 @@ async function createNewSignal() {
     feedState.error = String(error && error.message ? error.message : error);
     state.status = { kind: 'retrying' };
     renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal(FETCH_RETRY_DELAY);
+    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
     return;
   }
   if (requestId !== generationInFlight || pair !== chartPair) return;
+
+  // Wait for the last second of the current candle before asking for the live tick.
+  const waitMs = (boundaryMs - PRE_FIRE_MS) - Date.now();
+  if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs));
+  if (requestId !== generationInFlight || pair !== chartPair) return;
+
+  let liveQuote = {};
+  try { liveQuote = await fetchTvPrices([pair]); } catch (error) { liveQuote = {}; }
+  if (requestId !== generationInFlight || pair !== chartPair) return;
+
+  // Never enter late: accept only the last second before the candle or the exact close boundary.
+  if (Date.now() > boundaryMs + LATE_FIRE_TOLERANCE_MS) {
+    state.status = { kind: 'loading' };
+    renderLive();
+    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
+    return;
+  }
 
   feedState.status = 'ok';
   feedState.error = '';
@@ -2186,12 +2569,16 @@ async function createNewSignal() {
   paintTicker(false);
   if (pair === chartPair) updateChartPill();
 
+  const livePrice = Number.isFinite(Number(liveQuote[pair])) && Number(liveQuote[pair]) > 0
+    ? Number(liveQuote[pair])
+    : (data.forming && Number.isFinite(Number(data.forming.close)) && Number(data.forming.close) > 0 ? Number(data.forming.close) : data.price);
   let setup = null;
   try {
-    setup = evaluateSetup(pair, data.candles);
+    setup = evaluateSetup(pair, data.candles, { price: livePrice, ts: nowSec(), forming: data.forming || null, boundarySec: boundarySec });
   } catch (error) {
     setup = null;
   }
+  if (setup && setup.debug) latestDebug = setup.debug;
   if (!setup) {
     state.status = { kind: 'wait' };
     state.wait = {
@@ -2199,11 +2586,11 @@ async function createNewSignal() {
       confidence: 0,
       direction: null,
       indicators: [],
-      reason: pair + ': no real, fresh 1-minute candles available. WAIT. Retrying in a few seconds.',
+      reason: pair + ': no real, fresh 1-minute candles available. WAIT. Waiting for the next 1m entry window.',
       debug: null
     };
     renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal(WAIT_RETRY_DELAY);
+    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
     return;
   }
 
@@ -2212,9 +2599,9 @@ async function createNewSignal() {
     state.status = { kind: 'wait' };
     state.wait = buildWaitInfo(pair, setup, threshold);
     if (state.wait) { state.wait.debug = setup.debug; if (state.wait.debug) state.wait.debug.threshold = threshold; }
-    console.log('[ISHAN DEBUG] WAIT', { pair: pair, confidence: setup.confidence, direction: setup.direction, threshold: threshold, votes: setup.debug ? setup.debug.callCount + ' CALL / ' + setup.debug.putCount + ' PUT' : '' });
+    console.log('[ISHAN DEBUG] WAIT', { pair: pair, confidence: setup.confidence, direction: setup.direction, threshold: threshold, conflict: setup.conflict, votes: setup.debug ? setup.debug.callCount + ' CALL / ' + setup.debug.putCount + ' PUT' : '' });
     renderLive();
-    if (state.settings.autoGenerate) scheduleNextSignal(WAIT_RETRY_DELAY);
+    if (state.settings.autoGenerate) scheduleNextSignal({ skipCurrent: true });
     return;
   }
 
@@ -2223,7 +2610,8 @@ async function createNewSignal() {
   const candleCount = Math.max(1, Math.round(rawDuration / 60));
   const duration = candleCount * 60;
   const lines = chooseLines(pair, setup.entry, setup.direction, setup.levels.resistances, setup.levels.supports, setup.atr);
-  const entryCandleTs = setup.entryCandleTs;
+  // Entry candle is the candle closing at the boundary; expiry is the next candle close (60s aligned).
+  const entryCandleTs = boundarySec - 60;
   const expiryCandleTs = entryCandleTs + duration;
   const expiryCloseTs = expiryCandleTs + 60;
   const endsAt = expiryCloseTs * 1000;
@@ -2329,6 +2717,7 @@ async function resolveActiveSignal() {
       id: signal.id, pair: signal.pair, direction: signal.direction, confidence: signal.confidence,
       duration: signal.duration, createdAt: signal.createdAt, endsAt: signal.endsAt, entryPrice: signal.entryPrice,
       exitPrice: exitPrice, lines: signal.lines, indicators: signal.indicators, reason: signal.reason,
+      debug: signal.debug || null,
       result: won ? 'WIN' : 'LOSS', pips: pips, resolvedAt: Date.now(),
       entryCandleTs: entryCandleTs, expiryCandleTs: expiryCandleTs,
       entryOpen: signal.debug ? signal.debug.entryOpen : null,
@@ -2367,7 +2756,7 @@ async function resolveActiveSignal() {
     saveState();
     renderLive();
     playTone(won ? 'win' : 'loss');
-    if (state.settings.autoGenerate) scheduleNextSignal(NEXT_SIGNAL_DELAY);
+    if (state.settings.autoGenerate) scheduleNextSignal();
   } finally {
     resolving = false;
   }
@@ -2433,6 +2822,8 @@ function renderLive() {
   renderHistory();
   renderTouch();
   renderReason();
+  renderDna();
+  renderForecast();
   renderDebug();
   updateFeedLabel();
 }
@@ -2524,7 +2915,7 @@ function renderLiveCard() {
   } else {
     $('resultAt').textContent = 'Loading…';
     boxMain.textContent = 'PREPARING SIGNAL…';
-    boxSub.textContent = 'Fetching live 1-minute candles for ' + chartPair + '.';
+    boxSub.textContent = 'Waiting for the last second before the next 1-minute candle for ' + chartPair + '.';
     manual.textContent = 'Generate Signal';
   }
   updateFeedLabel();
@@ -2702,8 +3093,8 @@ function debugRowsHtml(debug) {
   let html = rows.map(r => {
     const voteCls = r.vote === 'CALL' ? 'call' : r.vote === 'PUT' ? 'put' : 'neutral';
     return '<div class="debug-row">' +
-      '<span class="debug-name">' + r.name + '</span>' +
-      '<span class="debug-value">' + r.value + (r.detail ? '<br><span style="color:var(--dim);font-size:.64rem">' + r.detail + '</span>' : '') + '</span>' +
+      '<span class="debug-name">' + escapeHtml(r.name) + '</span>' +
+      '<span class="debug-value">' + escapeHtml(r.value) + (r.detail ? '<br><span style="color:var(--dim);font-size:.64rem">' + escapeHtml(r.detail) + '</span>' : '') + '</span>' +
       '<span class="debug-vote ' + voteCls + '">' + r.vote + ' (' + r.weight + ')</span>' +
     '</div>';
   }).join('');
@@ -2722,6 +3113,27 @@ function debugRowsHtml(debug) {
     '<div class="debug-kv"><span class="k">Expiry candle open time</span><span class="v">' + fmtCandleTime(debug.expiryCandleTs) + '</span></div>' +
     '<div class="debug-kv"><span class="k">Expiry candle open / close</span><span class="v">' + (debug.expiryOpen != null ? Number(debug.expiryOpen).toFixed(5) : '—') + ' / ' + (debug.expiryClose != null ? Number(debug.expiryClose).toFixed(5) : '—') + '</span></div>' +
   '</div>';
+  if (debug.trend) {
+    html += '<div class="debug-section"><h3>Trend analysis</h3>' +
+      '<div class="debug-kv"><span class="k">Trend</span><span class="v">' + escapeHtml(debug.trend.label) + ' (' + escapeHtml(debug.trend.bias) + ', score ' + debug.trend.score + ')</span></div>' +
+      '<div class="debug-kv"><span class="k">Detail</span><span class="v">' + escapeHtml(debug.trend.detail) + '</span></div>' +
+    '</div>';
+  }
+  if (debug.psych) {
+    html += '<div class="debug-section"><h3>Recent candle DNA</h3>' +
+      '<div class="debug-kv"><span class="k">Locked pattern</span><span class="v">' + (debug.psych.active ? debug.psych.active.name : 'No clear pattern') + ' · ' + debug.psych.bias + '</span></div>' +
+      '<div class="debug-kv"><span class="k">Structure</span><span class="v">' + debug.psych.structure.label + ' · bull ' + debug.psych.bullCount + ' / bear ' + debug.psych.bearCount + '</span></div>' +
+      '<div class="debug-kv"><span class="k">DNA score</span><span class="v">' + debug.psych.score.toFixed(2) + '</span></div>' +
+    '</div>';
+  }
+  if (debug.forecast) {
+    html += '<div class="debug-section"><h3>Next 3-4 candles forecast</h3>' +
+      '<div class="debug-kv"><span class="k">Next 3 candles</span><span class="v">' + debug.forecast.greenPct + '% green / ' + debug.forecast.redPct + '% red</span></div>' +
+      '<div class="debug-kv"><span class="k">Next 4 candles</span><span class="v">' + debug.forecast.greenPct4 + '% green / ' + debug.forecast.redPct4 + '% red</span></div>' +
+      '<div class="debug-kv"><span class="k">Preview</span><span class="v">' + debug.forecast.direction + ' · ' + debug.forecast.pattern + '</span></div>' +
+      (debug.conflict ? '<div class="debug-rule">Strong trend and candle psychology conflict -> WAIT.</div>' : '') +
+    '</div>';
+  }
   return html;
 }
 
@@ -2774,6 +3186,100 @@ function renderDebug() {
     status.className = 'badge ' + (label === 'WIN' ? 'win' : label === 'LOSS' ? 'loss' : label === 'LIVE' ? 'live' : 'neutral');
     status.textContent = label;
   }
+}
+
+function getCurrentDebug() {
+  if (state.active && state.active.debug) return state.active.debug;
+  if (state.result && state.result.debug) return state.result.debug;
+  const waiting = state.wait && state.wait.pair === chartPair ? state.wait : null;
+  if (waiting && waiting.debug) return waiting.debug;
+  return latestDebug;
+}
+
+function renderDna() {
+  const trendBox = $('trendBox'), cardsEl = $('dnaCards'), patternsEl = $('dnaPatterns');
+  const lockedEl = $('dnaLocked'), badge = $('dnaBias');
+  if (!trendBox || !cardsEl || !patternsEl || !lockedEl || !badge) return;
+  const debug = getCurrentDebug();
+  const trend = debug && debug.trend;
+  const psych = debug && debug.psych;
+  if (!trend || !psych) {
+    trendBox.innerHTML = '<span class="dna-empty">Waiting for candle data.</span>';
+    cardsEl.innerHTML = '';
+    patternsEl.innerHTML = '';
+    lockedEl.className = 'dna-locked';
+    lockedEl.textContent = 'LOCKED: —';
+    badge.className = 'badge neutral';
+    badge.textContent = 'WAITING';
+    return;
+  }
+  const trendCls = trend.bias === 'BULL' ? 'bull' : trend.bias === 'BEAR' ? 'bear' : 'neutral';
+  trendBox.innerHTML = '<span class="trend-k">Trend</span>' +
+    '<strong class="trend-v ' + trendCls + '">' + escapeHtml(trend.label) + '</strong>' +
+    '<span class="trend-detail">' + escapeHtml(trend.detail) + '</span>';
+
+  const active = psych.active;
+  cardsEl.innerHTML = psych.cards.map(card => {
+    const biasCls = card.bias === 'BULL' ? 'bull' : card.bias === 'BEAR' ? 'bear' : 'neutral';
+    const dirCls = card.bull ? 'up' : card.bear ? 'down' : 'flat';
+    const range = Math.max(card.high - card.low, 1e-12);
+    const bodyTop = clamp(((card.high - Math.max(card.open, card.close)) / range) * 100, 0, 96);
+    const bodyH = clamp((Math.abs(card.close - card.open) / range) * 100, 5, 100 - bodyTop);
+    const locked = active && card.locked;
+    return '<div class="dna-item ' + biasCls + (locked ? ' is-locked' : '') + '">' +
+      '<div class="dna-candle ' + dirCls + '"><span class="dna-wick"></span><span class="dna-body-bar" style="top:' + bodyTop.toFixed(1) + '%;height:' + bodyH.toFixed(1) + '%"></span></div>' +
+      '<span class="dna-pattern-name">' + escapeHtml(card.pattern) + '</span>' +
+      '<span class="dna-bias">' + escapeHtml(card.bias === 'NEUTRAL' ? 'NEUTRAL' : card.bias) + '</span>' +
+      (locked ? '<span class="dna-lock">LOCKED</span>' : '') +
+    '</div>';
+  }).join('');
+
+  const seen = {};
+  const chips = [];
+  psych.patterns.slice(0, 8).forEach(p => {
+    if (seen[p.name]) return;
+    seen[p.name] = true;
+    const cls = p.bias === 'BULL' ? 'bull' : p.bias === 'BEAR' ? 'bear' : 'neutral';
+    chips.push('<span class="dna-chip ' + cls + '">' + escapeHtml(p.name) + ' · ' + escapeHtml(p.bias === 'NEUTRAL' ? 'NEUTRAL' : p.bias) + '</span>');
+  });
+  patternsEl.innerHTML = chips.join('');
+
+  const activeName = active ? active.name : 'No clear pattern';
+  const lockedCls = psych.bias === 'BULL' ? 'bull' : psych.bias === 'BEAR' ? 'bear' : '';
+  lockedEl.className = 'dna-locked ' + lockedCls;
+  lockedEl.textContent = 'LOCKED: ' + activeName.toUpperCase() + ' · ' + (psych.bias === 'NEUTRAL' ? 'NEUTRAL' : psych.bias) +
+    ' · Structure ' + psych.structure.label;
+  lockedEl.title = 'Last 4 closed candles: ' + psych.cards.map(c => c.pattern + ' (' + c.bias + ')').join(' -> ');
+  badge.className = 'badge ' + (psych.bias === 'BULL' ? 'bull' : psych.bias === 'BEAR' ? 'bear' : 'neutral');
+  badge.textContent = psych.bias === 'NEUTRAL' ? 'WAIT' : psych.bias;
+}
+
+function renderForecast() {
+  const card = $('predictionCard');
+  if (!card) return;
+  const debug = getCurrentDebug();
+  const fc = debug && debug.forecast;
+  const candle = $('predCandle'), badge = $('predBadge'), prob = $('predProb');
+  const prob4 = $('predProb4'), pattern = $('predPattern'), explain = $('predExplain');
+  if (!fc) {
+    card.className = 'prediction-card';
+    badge.textContent = 'WAIT';
+    candle.className = 'pred-candle';
+    prob.textContent = 'Next 3 candles: —';
+    prob4.textContent = 'Next 4 candles: —';
+    pattern.textContent = 'Pattern: —';
+    explain.textContent = 'Waiting for the first evaluation.';
+    return;
+  }
+  const direction = fc.conflict || fc.direction === 'WAIT' ? 'WAIT' : fc.direction;
+  const cls = direction === 'WAIT' ? 'is-wait' : direction === 'CALL' ? 'is-call' : 'is-put';
+  card.className = 'prediction-card ' + cls;
+  badge.textContent = (state.result && !state.active ? 'LAST ' : '') + direction;
+  candle.className = 'pred-candle ' + (fc.predictedColor === 'green' ? 'up' : 'down');
+  prob.textContent = 'Next 3 candles: ' + fc.greenPct + '% green / ' + fc.redPct + '% red';
+  prob4.textContent = 'Next 4 candles: ' + fc.greenPct4 + '% green / ' + fc.redPct4 + '% red';
+  pattern.textContent = 'Predicted ' + fc.predictedColor.toUpperCase() + ' candle · ' + fc.pattern + ' · ' + Math.max(fc.greenPct, fc.redPct) + '%';
+  explain.textContent = fc.explanation;
 }
 
 /* ================================================================
@@ -2979,7 +3485,7 @@ function resetStats() {
   saveState();
   renderLive();
   showToast('Stats reset.');
-  if (state.settings.autoGenerate) createNewSignal();
+  if (state.settings.autoGenerate) scheduleNextSignal();
 }
 
 /* ================================================================
@@ -3011,9 +3517,15 @@ function bindEvents() {
     if (nextButton) nextButton.focus();
   });
 
-  // Manual generate / next signal button.
+  // Manual generate / next signal button. It waits for the next 1s-early entry window.
   $('manualSignalBtn').addEventListener('click', () => {
-    if (!state.active) createNewSignal();
+    if (state.active) return;
+    clearNextTimer();
+    state.result = null;
+    state.wait = null;
+    state.status = { kind: 'loading' };
+    renderLive();
+    scheduleNextSignal({ force: true });
   });
 
   // Chart controls. The selected pair is also the signal pair.
@@ -3055,7 +3567,7 @@ function bindEvents() {
     state.settings.autoGenerate = event.target.checked;
     saveState();
     if (state.settings.autoGenerate) {
-      if (!state.active) createNewSignal();
+      if (!state.active) scheduleNextSignal();
     } else {
       clearNextTimer();
       if (!state.active && !state.result) {
@@ -3117,7 +3629,7 @@ function setSelectedPair(pair) {
   lastResolvedId = null;
   saveState();
   renderLive();
-  if (state.settings.autoGenerate) createNewSignal();
+  if (state.settings.autoGenerate) scheduleNextSignal();
 }
 
 function init() {
@@ -3149,9 +3661,9 @@ function init() {
   window.setInterval(refreshTickerAll, TICKER_ALL_REFRESH);
   liveTick();
 
-  // Resume a saved signal. Otherwise start one if auto-generate is on.
+  // Resume a saved signal. Otherwise wait for the next 1s-early entry window.
   if (!state.active) {
-    if (state.settings.autoGenerate) createNewSignal();
+    if (state.settings.autoGenerate) scheduleNextSignal();
   } else if (state.active.endsAt <= Date.now()) {
     liveTick();
   }
